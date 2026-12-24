@@ -33,23 +33,60 @@ function ridged(x, y) {
   return s;
 }
 
+function smoothstep(a, b, x) {
+  const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
+  return t * t * (3 - 2 * t);
+}
+
 function peak(x, z, px, pz, height, radius, power) {
   return height * Math.pow(Math.max(1 - Math.hypot(x - px, z - pz) / radius, 0), power);
 }
 
+const HEIGHT = 2.2;       // average rim height
+const RIM = 0.65;         // crater radius
+const BASE = 5.4;         // radius where the cone meets the ground
+const CRATER_FLOOR = 1.6; // height at the crater centre
+const HEIGHT_SCALE = 1.3;  // makes every mountain taller by the same ratio
+
+function cone(x, z, r) {
+  const a = Math.atan2(z, x);
+  const cx = Math.cos(a);
+  const cz = Math.sin(a);
+
+  // uneven, broken crater lip (sampled on a circle, so there is no seam)
+  const lip = HEIGHT + (noise(cx * 2.2 + 5, cz * 2.2 + 5) - 0.5) * 0.5;
+
+  if (r < RIM) {
+    return CRATER_FLOOR + (lip - CRATER_FLOOR) * Math.pow(r / RIM, 3);
+  }
+
+  // concave flanks: steep near the top, spreading out at the base
+  const t = Math.min((r - RIM) / (BASE - RIM), 1);
+  let h = lip * Math.pow(1 - t, 2.2);
+
+  // lava gullies running down the slopes
+  const gully = ridged(cx * 4.5 + r * 0.2, cz * 4.5 - r * 0.2) - 0.45;
+  h += gully * 0.4 * smoothstep(RIM, RIM + 0.7, r) * (1 - smoothstep(2.8, BASE, r));
+
+  return h;
+}
+
 export function heightAt(x, z) {
   const r = Math.hypot(x, z);
-  const main = 3.5 * Math.pow(Math.max(1 - Math.max(r - 0.55, 0) / 4.6, 0), 2.1);
+
+  // low background hills, kept well below the main cone
   const side = Math.max(
-    peak(x, z, -3.3, 0.3, 1.9, 2.4, 1.3),
-    peak(x, z, 3.1, 0.1, 1.5, 2.6, 1.3),
-    peak(x, z, -1.7, 1.6, 1.1, 1.6, 1.2),
-    peak(x, z, 5.6, -0.8, 1.7, 2.8, 1.4)
+    peak(x, z, -3.8, -0.4, 1.6, 3.5, 1.6),
+    peak(x, z, 3.6, -0.3, 1.4, 3.6, 1.6),
+    peak(x, z, 5.6, -0.8, 1.75, 4.3, 1.6)
   );
-  let h = Math.max(main, side);
+
+  let h = Math.max(cone(x, z, r), side);
+
+  // rock detail: light at the summit so the crater stays crisp
   const crag = ridged(x * 0.9 + 4, z * 0.9 - 2) - 0.45;
   const fine = ridged(x * 2.8, z * 2.8) - 0.45;
-  h += crag * (0.25 + 0.55 * Math.min(r / 1.5, 1)) + fine * 0.18;
-  if (r < 0.65) h -= (1 - (r * r) / 0.42) * 0.8; // crater
-  return h;
+  h += crag * (0.06 + 0.3 * smoothstep(RIM, 3, r)) + fine * 0.1;
+
+  return h * HEIGHT_SCALE;
 }
