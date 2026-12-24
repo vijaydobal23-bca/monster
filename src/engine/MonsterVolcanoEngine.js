@@ -1,0 +1,629 @@
+import * as THREE from 'three';
+import gsap from 'gsap';
+import { heightAt } from './volcanoShape';
+import { createCanTextures } from './proceduralTextures';
+
+export class MonsterVolcanoEngine {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.disposed = false;
+    this.rafId = null;
+    this.clock = new THREE.Clock();
+
+    this.mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+    this.surge = { value: 0.0, shake: 0.0 };
+    this.shock = {
+      center: new THREE.Vector2(0.5, 0.5),
+      time: 2.0,
+      strength: 0.0,
+    };
+
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    this.renderer.outputEncoding = THREE.sRGBEncoding;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.14;
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color('#040603');
+    this.scene.fog = new THREE.FogExp2('#060904', 0.036);
+
+    this.camera = new THREE.PerspectiveCamera(
+      40,
+      window.innerWidth / Math.max(window.innerHeight, 1),
+      0.1,
+      100
+    );
+    this.camera.position.set(0.0, 2.75, 10.6);
+
+    this.smokeTime = 0.0;
+    this.reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    this._setupLights();
+    this._buildBackdropSmokeShader();
+    this._buildUserVolcano();
+    this._buildMonsterCan();
+    this._bindEvents();
+    this._animate();
+  }
+
+  _setupLights() {
+    this.scene.add(new THREE.AmbientLight('#1a2214', 0.8));
+
+    // Blazing golden-yellow backlight behind the volcano & can
+    this.backLight = new THREE.PointLight('#ffe047', 7.2, 26, 1.45);
+    this.backLight.position.set(0.0, 4.0, -2.5);
+    this.scene.add(this.backLight);
+
+    // Toxic-green rim light from left
+    this.leftRimLight = new THREE.DirectionalLight('#7cff1a', 3.4);
+    this.leftRimLight.position.set(-6.0, 5.2, 2.2);
+    this.scene.add(this.leftRimLight);
+
+    // Fiery orange rim light from right
+    this.rightRimLight = new THREE.DirectionalLight('#ff7b14', 3.0);
+    this.rightRimLight.position.set(6.0, 4.9, 2.0);
+    this.scene.add(this.rightRimLight);
+
+    // Crisp front-top specular key light for aluminum lid & condensation droplets
+    this.keyLight = new THREE.DirectionalLight('#f4ffe6', 1.65);
+    this.keyLight.position.set(1.2, 7.2, 6.8);
+    this.scene.add(this.keyLight);
+
+    // Subtle front fill light so the matte black can body & green claw pop sharply
+    this.frontFillLight = new THREE.PointLight('#d8ff99', 1.45, 12.0, 1.5);
+    this.frontFillLight.position.set(0.0, 3.25, 4.2);
+    this.scene.add(this.frontFillLight);
+
+    // Flickering molten crater uplights illuminating the submerged can base
+    this.craterOrangeLight = new THREE.PointLight('#ff6a00', 5.4, 9.5, 1.7);
+    this.craterOrangeLight.position.set(0.25, 2.35, 0.35);
+    this.scene.add(this.craterOrangeLight);
+
+    this.craterGreenLight = new THREE.PointLight('#8cff1a', 4.4, 8.5, 1.7);
+    this.craterGreenLight.position.set(-0.25, 2.45, 0.45);
+    this.scene.add(this.craterGreenLight);
+  }
+
+  /**
+   * FULL-SCREEN PROCEDURAL SMOKE BACKDROP SHADER
+   * Green smoke on the left and yellow/orange/red smoke on the right rising from a glowing
+   * source with explosion rays, curling wisps, pale base steam, dark debris, and embers.
+   */
+  _buildBackdropSmokeShader() {
+    const vShader = /* glsl */ `
+      void main() {
+        gl_Position = vec4(position.xy, 0.9999, 1.0);
+      }
+    `;
+
+    const fShader = /* glsl */ `
+      precision highp float;
+      uniform vec2 res;
+      uniform float t;
+      uniform vec2 uMouse;
+      uniform float uSurge;
+      uniform vec2 uShockCenter;
+      uniform float uShockTime;
+      uniform float uShockStrength;
+
+      float hash(vec2 p){
+        p = fract(p*vec2(123.34,456.21));
+        p += dot(p,p+45.32);
+        return fract(p.x*p.y);
+      }
+      float noise(vec2 p){
+        vec2 i = floor(p), f = fract(p);
+        f = f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
+                   mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
+      }
+      float fbm(vec2 p){
+        float v=0., a=.5;
+        for(int i=0;i<5;i++){ v+=a*noise(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.5; }
+        return v;
+      }
+
+      // one curling stream: origin, direction, width, spread, seed
+      float stream(vec2 p, vec2 o, vec2 d, float w, float spread, float seed){
+        d = normalize(d);
+        vec2 r = p-o;
+        float a = dot(r,d);
+        float b = dot(r,vec2(-d.y,d.x));
+        b += (fbm(vec2(a*3.-t*.5, seed))-.5)*.45*(a+.15);   // big bends
+        vec2 q = vec2(b*7., a*3.5-t*.9) + seed;
+        vec2 k = vec2(fbm(q), fbm(q+vec2(5.2,1.3)));         // curls
+        float n = fbm(q + 2.8*k + vec2(0.,-t*.35));
+        float wid = w + spread*max(a,0.);
+        float e = 1.-abs(b + (k.x-.5)*wid*1.6)/wid;
+        e = clamp(e,0.,1.) * smoothstep(-.05,.1,a) * smoothstep(1.15,.35,a);
+        return clamp(e*2.2*smoothstep(.28,.72,n), 0., 1.);
+      }
+
+      vec3 ramp(float d, vec3 a, vec3 b, vec3 c){
+        return d<.5 ? mix(a,b,d*2.) : mix(b,c,d*2.-1.);
+      }
+      // paint a stream over what is behind it, lit from the core
+      void paint(inout vec3 col, vec2 p, vec2 o, vec2 d, float w, float sp, float seed,
+                 vec3 a, vec3 b, vec3 c){
+        float dn = stream(p,o,d,w,sp,seed);
+        vec2 toLight = normalize(vec2(0.,-.05)-p)*.03;
+        float lit = clamp((dn - stream(p+toLight,o,d,w,sp,seed))*1.8, 0., 1.);
+        vec3 s = ramp(dn,a,b,c) + c*lit*.55;
+        col = mix(col, s, smoothstep(0.,.75,dn)*.93);
+      }
+
+      void main(){
+        float sc = min(res.y, res.x*1.1);
+        vec2 p = (gl_FragCoord.xy - res*.5)/sc;
+
+        // Subtle interactive parallax & click shockwave ripple
+        vec2 uv = gl_FragCoord.xy / max(res, vec2(1.0));
+        vec2 sDelta = uv - uShockCenter;
+        sDelta.x *= res.x / max(res.y, 1.0);
+        float sDist = length(sDelta);
+        float wBand = exp(-pow((sDist - uShockTime * 1.15) * 8.0, 2.0)) * uShockStrength;
+        vec2 sDir = sDist > 0.001 ? normalize(sDelta) : vec2(0.0);
+        p += sDir * wBand * 0.08;
+        p -= uMouse * 0.03;
+
+        vec2 m = vec2(0.,-.2);
+
+        // murky painted backdrop
+        vec2 q = p*2.3;
+        float c1 = fbm(q+2.*fbm(q+vec2(0.,-t*.08)));
+        vec3 col = mix(vec3(.012,.022,.006), vec3(.11,.13,.02), smoothstep(.3,.75,c1));
+        col = mix(col, vec3(.24,.1,.01), smoothstep(-.1,.6,p.x)*smoothstep(.4,.75,c1)*.7);
+
+        vec3 gd=vec3(.02,.12,.01), gm=vec3(.16,.55,.03), glite=vec3(.72,1.,.35);
+        vec3 od=vec3(.2,.04,0.),   om=vec3(.9,.36,.01),  ol=vec3(1.,.82,.25);
+
+        // wide low clouds
+        paint(col,p,m,vec2(-1.,.32),.07,.34,11., gd,gm*.8,glite*.7);
+        paint(col,p,m,vec2( 1.,.25),.07,.34,23., od,om*.85,ol*.85);
+        // tall columns
+        paint(col,p,m,vec2( .42,1.),.05,.3,37., od,om,ol);
+        paint(col,p,m,vec2(-.38,1.),.05,.3,51., gd,gm,glite);
+        // thin bright tongues
+        paint(col,p,m,vec2(-.08,1.),.035,.14,67., gm,glite,vec3(.94,1.,.7));
+        paint(col,p,m,vec2( .17,1.),.03,.13,83., om,ol,vec3(1.,.96,.7));
+
+        // explosion of light fanning up from the mouth
+        vec2 r0 = p-m;
+        float len = length(r0);
+        float ang = atan(r0.x, r0.y);
+        float rays = fbm(vec2(ang*7. + fbm(p*4.)*1.5, len*3.-t*.7));
+        float fan = smoothstep(1.7,.2,abs(ang)) * exp(-2.2*len) * smoothstep(.3,.8,rays);
+        col += mix(vec3(.5,1.,.15), vec3(1.,.75,.15), smoothstep(-.5,.4,ang)) * fan*1.3;
+        col += vec3(1.,.86,.35) * exp(-9.*length((p-vec2(.07,.14))*vec2(1.4,1.))) * .6;
+
+        // hair-thin wisps curling through the plume
+        vec2 wq = vec2(ang*3.5, len*3.-t*.6);
+        vec2 wk = vec2(fbm(wq*1.3), fbm(wq*1.3+7.));
+        float fil = pow(1.-abs(2.*fbm(wq+2.2*wk)-1.), 9.);
+        float area = smoothstep(1.4,.3,abs(ang)) * smoothstep(.05,.2,len) * smoothstep(.85,.3,len);
+        col += mix(vec3(.65,1.,.45), vec3(1.,.82,.4), smoothstep(-.4,.4,ang)) * fil*area*.6;
+
+        // pale steam rolling around the base
+        vec2 bq = vec2(p.x*6. - sign(p.x)*t*.35, p.y*9.-t*.2);
+        float steam = smoothstep(.42,.75, fbm(bq+2.*fbm(bq*1.4)));
+        steam *= exp(-pow((p.y-m.y+.07)*9.,2.)) * smoothstep(.65,.08,abs(p.x));
+        col = mix(col, vec3(.78,.72,.45), steam*.65);
+
+        // dark debris thrown outward
+        for(int i=0;i<2;i++){
+          float fi=float(i);
+          vec2 g = vec2(ang*(9.+fi*5.), len*(11.+fi*6.)-t*(1.4+fi));
+          vec2 id=floor(g), f=fract(g)-.5;
+          float rn=hash(id+fi*17.+3.);
+          float rock = smoothstep(.2,.08,length(f*vec2(1.,1.3))+noise(g*5.)*.12)*step(.91,rn);
+          col = mix(col, vec3(.05,.03,0.), rock*smoothstep(1.3,.4,abs(ang))*smoothstep(.65,.15,len)*smoothstep(.04,.1,len));
+        }
+
+        // core light
+        float r = length((p-m)*vec2(1.,1.5));
+        col += vec3(1.,.7,.15)*exp(-8.*r)*(.9 + uSurge*.4);
+        col += vec3(.5,.45,.05)*exp(-3.*length(p-vec2(0.,.02)))*(.35 + uSurge*.2);
+
+        // embers
+        for(int i=0;i<3;i++){
+          float fi=float(i);
+          vec2 g = p*(14.+fi*9.) + vec2(sin(t*.7+p.y*7.+fi)*.5, -t*(1.2+fi*.6));
+          vec2 id=floor(g), f=fract(g)-.5;
+          float h=hash(id+fi*31.);
+          vec2 off=vec2(hash(id+7.),hash(id+13.))-.5;
+          float s=smoothstep(.1,0.,length((f-off*.7)*vec2(1.3,.8)))*step(.9,h);
+          col += vec3(1.,.55,.1)*s*exp(-2.5*length(p-m))*2.;
+        }
+
+        col += vec3(.46,1.,.09) * wBand * .5 + vec3(1.,.98,.8) * wBand * .25;
+        col = pow(max(col, vec3(0.0)), vec3(1.12));    // contrast
+        col *= 1.-.55*dot(p,p);                        // vignette
+        col += (hash(gl_FragCoord.xy)-.5)*.045;        // painted grain
+        gl_FragColor = vec4(col,1.);
+      }
+    `;
+
+    const drawSize = new THREE.Vector2();
+    this.renderer.getDrawingBufferSize(drawSize);
+
+    this.backdropUniforms = {
+      res: { value: drawSize },
+      t: { value: this.reducedMotion ? 8.0 : 0.0 },
+      uMouse: { value: new THREE.Vector2(0.0, 0.0) },
+      uSurge: { value: 0.0 },
+      uShockCenter: { value: new THREE.Vector2(0.5, 0.5) },
+      uShockTime: { value: 2.0 },
+      uShockStrength: { value: 0.0 },
+    };
+
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: vShader,
+      fragmentShader: fShader,
+      depthWrite: false,
+      depthTest: false,
+      uniforms: this.backdropUniforms,
+    });
+
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = -1000;
+    this.scene.add(mesh);
+  }
+
+  /**
+   * Procedural PlaneGeometry(18, 11, 360, 240) displaced with heightAt(x, z)
+   * + GLSL rock & 5 flowing lava rivers shader (zero sparks).
+   */
+  _buildUserVolcano() {
+    const supportsUint32 =
+      this.renderer.capabilities.isWebGL2 ||
+      !!this.renderer.extensions.get('OES_element_index_uint');
+    const segX = supportsUint32 ? 360 : 240;
+    const segZ = supportsUint32 ? 240 : 160;
+
+    const geo = new THREE.PlaneGeometry(18, 11, segX, segZ);
+    geo.rotateX(-Math.PI / 2);
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      p.setY(i, heightAt(p.getX(i), p.getZ(i)));
+    }
+    geo.computeVertexNormals();
+
+    this.volcanoUniforms = {
+      uTime: { value: 0.0 },
+      uSurge: { value: 0.0 },
+    };
+
+    const rockMat = new THREE.ShaderMaterial({
+      uniforms: this.volcanoUniforms,
+      vertexShader: /* glsl */ `
+        varying vec3 vP;
+        varying vec3 vN;
+        varying vec3 vW;
+        void main() {
+          vP = position;
+          vN = normal;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vW = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        uniform float uTime;
+        uniform float uSurge;
+        varying vec3 vP;
+        varying vec3 vN;
+        varying vec3 vW;
+
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float noise(vec2 p) {
+          vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+            f.y
+          );
+        }
+        float fbm(vec2 p) {
+          float s = 0.0, a = 0.5;
+          for (int i = 0; i < 5; i++) { s += a * noise(p); p = p * 2.03 + 5.7; a *= 0.5; }
+          return s;
+        }
+        float river(float ang, float r, float start, float w, float len) {
+          float path = start + (fbm(vec2(r * 1.7, start * 9.0)) - 0.5) * 1.1;
+          float d = abs(atan(sin(ang - path), cos(ang - path))) * r;
+          float width = w * (0.6 + r * 0.35) * (0.5 + noise(vec2(r * 5.0, start)));
+          return (1.0 - smoothstep(width * 0.25, width, d)) * (1.0 - smoothstep(len * 0.65, len, r));
+        }
+
+        void main() {
+          vec2 q = vP.xz * 3.5 + vP.y * 2.0;
+          float a = fbm(q);
+          vec3 N = normalize(vN + vec3(fbm(q + vec2(0.08, 0.0)) - a, 0.0, fbm(q + vec2(0.0, 0.08)) - a) * -4.0);
+          vec3 V = normalize(cameraPosition - vW);
+          float r = length(vP.xz);
+          float ang = atan(vP.z, vP.x);
+
+          // kaala patthar + peeche se peeli, side se hari aur orange roshni
+          vec3 col = vec3(0.022, 0.024, 0.012) * (0.5 + a * 1.3);
+          col += vec3(0.20, 0.34, 0.03) * pow(max(dot(N, normalize(vec3(-0.9, 0.4, 0.25))), 0.0), 2.0) * 0.5;
+          col += vec3(0.45, 0.22, 0.02) * pow(max(dot(N, normalize(vec3(0.9, 0.35, 0.2))), 0.0), 2.0) * 0.4;
+          float rim = pow(1.0 - max(dot(normalize(vN), V), 0.0), 3.0);
+          col += vec3(0.75, 0.55, 0.04) * rim * smoothstep(0.3, 3.0, vP.y) * (0.8 + uSurge * 0.45);
+
+          // lava
+          float L = river(ang, r, 1.72, 0.14, 4.6);
+          L = max(L, river(ang, r, 0.80, 0.10, 3.4));
+          L = max(L, river(ang, r, 2.55, 0.11, 3.8));
+          L = max(L, river(ang, r, -0.20, 0.09, 2.6));
+          L = max(L, river(ang, r, 3.50, 0.08, 2.2));
+          L *= step(0.45, r);
+
+          float flow = fbm(vec2(ang * 9.0, r * 4.0 - uTime * 0.9));
+          float hot = smoothstep(0.32, 0.72, flow);
+          vec3 lava = mix(vec3(0.55, 0.04, 0.0), vec3(1.0, 0.42, 0.0), hot);
+          lava = mix(lava, vec3(1.0, 0.93, 0.35), smoothstep(0.6, 0.9, flow) + (1.0 - smoothstep(0.5, 1.3, r)) * 0.6);
+          lava *= (1.0 + uSurge * 0.55);
+          col = mix(col, lava, smoothstep(0.05, 0.55, L));
+          col += vec3(0.6, 0.18, 0.0) * L * (1.0 - L) * (0.8 + uSurge * 0.4);
+
+          // crater ke andar aur kinare par garmi
+          float crater = 1.0 - smoothstep(0.35, 0.68, r);
+          col = mix(col, mix(vec3(1.0, 0.35, 0.0), vec3(1.0, 0.95, 0.45), hot) * (1.0 + uSurge * 0.55), crater);
+          col += vec3(0.7, 0.28, 0.0) * exp(-abs(r - 0.65) * 3.5) * (0.45 + uSurge * 0.35);
+
+          // neeche andhera
+          col *= 0.35 + 0.65 * smoothstep(-0.1, 1.2, vP.y + L);
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+
+    this.volcanoMesh = new THREE.Mesh(geo, rockMat);
+    this.volcanoMesh.scale.set(1.35, 0.95, 1.35);
+    this.volcanoMesh.position.set(0.0, -0.55, 0.0);
+    this.scene.add(this.volcanoMesh);
+  }
+
+  /**
+   * PHOTOREALISTIC 500 mL MONSTER ENERGY CAN (EMBEDDED DEEP INSIDE THE VOLCANO)
+   * 96-segment LatheGeometry, sculpted Stay-On-Tab, 160 condensation droplets.
+   */
+  _buildMonsterCan() {
+    const canTex = createCanTextures();
+    this.canGroup = new THREE.Group();
+
+    const profile = [
+      new THREE.Vector2(0.0, -1.78),
+      new THREE.Vector2(0.58, -1.78),
+      new THREE.Vector2(0.66, -1.66),
+      new THREE.Vector2(0.68, -1.48),
+      new THREE.Vector2(0.68, 1.32),
+      new THREE.Vector2(0.65, 1.5),
+      new THREE.Vector2(0.56, 1.66),
+      new THREE.Vector2(0.58, 1.72),
+      new THREE.Vector2(0.53, 1.74),
+      new THREE.Vector2(0.51, 1.67),
+      new THREE.Vector2(0.0, 1.67),
+    ];
+
+    // Main matte-satin black aluminum body with metallic foil claw.
+    // Using LatheGeometry with phiStart = Math.PI maps u = 0.5 (x = 512 on 1024x1024 canvas)
+    // directly to phi = 2*PI -> x = 0, z = +r (dead-center facing camera +Z, zero mirroring).
+    const bodyProfile = [
+      new THREE.Vector2(0.683, -1.49),
+      new THREE.Vector2(0.683, 1.35),
+    ];
+    const bodyGeo = new THREE.LatheGeometry(bodyProfile, 96, Math.PI, Math.PI * 2);
+    this.canBodyMat = new THREE.MeshStandardMaterial({
+      map: canTex.map,
+      emissiveMap: canTex.emissiveMap,
+      emissive: new THREE.Color('#ffffff'),
+      emissiveIntensity: 1.35,
+      roughnessMap: canTex.roughnessMap,
+      metalnessMap: canTex.metalnessMap,
+      roughness: 1.0,
+      metalness: 1.0,
+    });
+    const bodyMesh = new THREE.Mesh(bodyGeo, this.canBodyMat);
+    bodyMesh.rotation.y = 0.0;
+    this.canGroup.add(bodyMesh);
+
+    // Brushed aluminum shoulder, bevel rim, recessed top lid & base
+    const aluMat = new THREE.MeshStandardMaterial({
+      color: '#d4ddd0',
+      roughness: 0.22,
+      metalness: 0.95,
+    });
+    const latheMesh = new THREE.Mesh(new THREE.LatheGeometry(profile, 96), aluMat);
+    this.canGroup.add(latheMesh);
+
+    // Sculpted 3D Stay-On-Tab Pull Ring
+    const tabGroup = new THREE.Group();
+    tabGroup.position.set(0.0, 1.695, 0.0);
+
+    const tabRing = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.024, 12, 28), aluMat);
+    tabRing.rotation.x = Math.PI * 0.5;
+    tabRing.position.z = -0.1;
+    tabGroup.add(tabRing);
+
+    const tabBridge = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.022, 0.23), aluMat);
+    tabBridge.position.z = 0.06;
+    tabGroup.add(tabBridge);
+
+    const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.042, 16), aluMat);
+    rivet.position.z = 0.02;
+    tabGroup.add(rivet);
+    this.canGroup.add(tabGroup);
+
+    // 160 Instanced Glossy Condensation Droplets across upper exposed barrel
+    const dropCount = 160;
+    const dropGeo = new THREE.SphereGeometry(0.017, 6, 6);
+    const dropMat = new THREE.MeshStandardMaterial({
+      color: '#f0ffe8',
+      roughness: 0.06,
+      metalness: 0.3,
+      transparent: true,
+      opacity: 0.78,
+    });
+    const drops = new THREE.InstancedMesh(dropGeo, dropMat, dropCount);
+    const dObj = new THREE.Object3D();
+
+    for (let i = 0; i < dropCount; i++) {
+      const ang = Math.random() * Math.PI * 2.0;
+      const dy = -0.55 + Math.random() * 1.85;
+      const rad = 0.686;
+      dObj.position.set(Math.cos(ang) * rad, dy, Math.sin(ang) * rad);
+      const sx = 0.55 + Math.random() * 0.95;
+      const sy = sx * (1.1 + Math.random() * 0.65);
+      dObj.scale.set(sx, sy, sx * 0.55);
+      dObj.lookAt(Math.cos(ang) * 2.0, dy, Math.sin(ang) * 2.0);
+      dObj.updateMatrix();
+      drops.setMatrixAt(i, dObj.matrix);
+    }
+    drops.instanceMatrix.needsUpdate = true;
+    this.canGroup.add(drops);
+
+    // Seated DEEP INSIDE the volcano caldera (~30% lower barrel occluded by crater rim),
+    // angled dynamically ~12.5 degrees to the left with Monster claw facing straight forward (+Z)
+    this.canGroup.position.set(-0.06, 3.2, 0.0);
+    this.canGroup.rotation.set(0.05, 0.0, 0.22);
+    this.canGroup.scale.setScalar(1.06);
+    this.scene.add(this.canGroup);
+  }
+
+  triggerSurge(clientX, clientY) {
+    const nx = typeof clientX === 'number' ? clientX / Math.max(window.innerWidth, 1) : 0.5;
+    const ny = typeof clientY === 'number' ? 1.0 - clientY / Math.max(window.innerHeight, 1) : 0.5;
+
+    this.shock.center.set(nx, ny);
+    this.shock.time = 0.0;
+    this.shock.strength = 1.0;
+
+    gsap.killTweensOf(this.surge);
+    gsap.killTweensOf(this.shock);
+
+    gsap.fromTo(
+      this.surge,
+      { value: 0.0, shake: 0.16 },
+      {
+        value: 1.0,
+        shake: 0.0,
+        duration: 0.28,
+        ease: 'power2.out',
+        onComplete: () => {
+          gsap.to(this.surge, { value: 0.0, duration: 1.5, ease: 'power2.inOut' });
+        },
+      }
+    );
+
+    gsap.to(this.shock, {
+      time: 1.9,
+      strength: 0.0,
+      duration: 1.35,
+      ease: 'power2.out',
+    });
+  }
+
+  _bindEvents() {
+    this._onPointerMove = (e) => {
+      const cx = e.touches && e.touches.length ? e.touches[0].clientX : e.clientX;
+      const cy = e.touches && e.touches.length ? e.touches[0].clientY : e.clientY;
+      this.mouse.tx = (cx / Math.max(window.innerWidth, 1)) * 2.0 - 1.0;
+      this.mouse.ty = -((cy / Math.max(window.innerHeight, 1)) * 2.0 - 1.0);
+    };
+
+    this._onResize = () => {
+      if (this.disposed) return;
+      const w = window.innerWidth;
+      const h = Math.max(window.innerHeight, 1);
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(w, h, false);
+      this.renderer.getDrawingBufferSize(this.backdropUniforms.res.value);
+    };
+
+    this._onContextLost = (e) => {
+      e.preventDefault();
+      if (this.rafId) cancelAnimationFrame(this.rafId);
+    };
+
+    window.addEventListener('mousemove', this._onPointerMove, { passive: true });
+    window.addEventListener('touchmove', this._onPointerMove, { passive: true });
+    window.addEventListener('resize', this._onResize);
+    this.canvas.addEventListener('webglcontextlost', this._onContextLost, false);
+  }
+
+  _animate() {
+    if (this.disposed) return;
+    this.rafId = requestAnimationFrame(() => this._animate());
+
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const t = this.clock.elapsedTime;
+    const s = this.surge.value;
+    if (!this.reducedMotion) {
+      this.smokeTime = (this.smokeTime + dt * (1.0 + s * 0.9)) % 600.0;
+    }
+
+    this.mouse.x += (this.mouse.tx - this.mouse.x) * 0.055;
+    this.mouse.y += (this.mouse.ty - this.mouse.y) * 0.055;
+
+    const flicker = 0.94 + Math.sin(t * 7.8) * 0.035 + Math.cos(t * 13.4) * 0.025 + s * 0.26;
+
+    // Smooth camera parallax + subtle drift + volcanic surge micro-shake
+    const shakeX = (Math.random() - 0.5) * this.surge.shake;
+    const shakeY = (Math.random() - 0.5) * this.surge.shake;
+    this.camera.position.x = this.mouse.x * 0.62 + Math.sin(t * 0.34) * 0.15 + shakeX;
+    this.camera.position.y = 2.75 + this.mouse.y * 0.34 + Math.cos(t * 0.27) * 0.08 + shakeY;
+    this.camera.lookAt(0.0, 2.75, 0.0);
+
+    // Dynamic lights
+    this.backLight.intensity = (6.8 + Math.sin(t * 5.2) * 0.7 + s * 4.8) * flicker;
+    this.craterOrangeLight.intensity = (5.2 + Math.sin(t * 6.5) * 0.8 + s * 4.5) * flicker;
+    this.craterGreenLight.intensity = (4.4 + Math.cos(t * 7.2) * 0.7 + s * 4.0) * flicker;
+
+    // Update volcano & smoke backdrop uniforms
+    this.volcanoUniforms.uTime.value = t;
+    this.volcanoUniforms.uSurge.value = s;
+
+    this.backdropUniforms.t.value = this.reducedMotion ? 8.0 : this.smokeTime;
+    this.backdropUniforms.uMouse.value.set(this.mouse.x, this.mouse.y);
+    this.backdropUniforms.uSurge.value = s;
+    this.backdropUniforms.uShockCenter.value.copy(this.shock.center);
+    this.backdropUniforms.uShockTime.value = this.shock.time;
+    this.backdropUniforms.uShockStrength.value = this.shock.strength;
+
+    // Monster Energy Can subtle volcanic tremor/breathing while anchored inside crater
+    // Keeps the Monster 3-claw symbol prominently facing straight forward (+Z)
+    this.canGroup.position.y = 3.2 + Math.sin(t * 1.3) * 0.055 + s * 0.14;
+    this.canGroup.rotation.y = Math.sin(t * 0.6) * 0.09 + this.mouse.x * 0.1;
+    this.canGroup.rotation.x = 0.05 + Math.cos(t * 0.45) * 0.02 - this.mouse.y * 0.05;
+    this.canGroup.scale.setScalar(1.06 + Math.sin(t * 1.8) * 0.01 + s * 0.028);
+    this.canBodyMat.emissiveIntensity = 1.3 + Math.sin(t * 4.0) * 0.15 + s * 0.75;
+
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  dispose() {
+    this.disposed = true;
+    if (this.rafId) cancelAnimationFrame(this.rafId);
+    gsap.killTweensOf(this.surge);
+    gsap.killTweensOf(this.shock);
+    window.removeEventListener('mousemove', this._onPointerMove);
+    window.removeEventListener('touchmove', this._onPointerMove);
+    window.removeEventListener('resize', this._onResize);
+    this.canvas.removeEventListener('webglcontextlost', this._onContextLost);
+    if (this.renderer) this.renderer.dispose();
+  }
+}
