@@ -1,7 +1,7 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
 import gsap from 'gsap';
 import { heightAt } from './volcanoShape';
-import { createCanTextures } from './proceduralTextures';
 
 export class MonsterVolcanoEngine {
   constructor(canvas) {
@@ -43,17 +43,57 @@ export class MonsterVolcanoEngine {
     this.camera.position.set(0.0, 2.75, 10.6);
 
     this.smokeTime = 0.0;
+    this.canSpinAngle = Math.PI;
+    this.canPivot = null;
     this.reducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+    this._setupEnvironment();
     this._setupLights();
     this._buildBackdropSmokeShader();
     this._buildUserVolcano();
     this._buildMonsterCan();
     this._bindEvents();
     this._animate();
+  }
+
+  _setupEnvironment() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = '#090c08';
+    ctx.fillRect(0, 0, c.width, c.height);
+
+    const lobes = [
+      { x: 64, y: 58, r: 58, c0: 'rgba(130,255,30,0.85)', c1: 'rgba(30,90,0,0)' },
+      { x: 192, y: 58, r: 58, c0: 'rgba(255,140,20,0.85)', c1: 'rgba(90,20,0,0)' },
+      { x: 128, y: 26, r: 64, c0: 'rgba(255,240,150,0.85)', c1: 'rgba(80,60,0,0)' },
+      { x: 128, y: 68, r: 42, c0: 'rgba(235,255,220,0.55)', c1: 'rgba(0,0,0,0)' },
+      { x: 24, y: 70, r: 44, c0: 'rgba(180,255,80,0.6)', c1: 'rgba(0,0,0,0)' },
+      { x: 232, y: 70, r: 44, c0: 'rgba(255,180,60,0.6)', c1: 'rgba(0,0,0,0)' },
+    ];
+    for (const l of lobes) {
+      const g = ctx.createRadialGradient(l.x, l.y, 2, l.x, l.y, l.r);
+      g.addColorStop(0, l.c0);
+      g.addColorStop(1, l.c1);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, c.width, c.height);
+    }
+
+    const envTex = new THREE.CanvasTexture(c);
+    envTex.mapping = THREE.EquirectangularReflectionMapping;
+    envTex.encoding = THREE.sRGBEncoding;
+
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    pmrem.compileEquirectangularShader();
+    this.envRT = pmrem.fromEquirectangular(envTex);
+    this.scene.environment = this.envRT.texture;
+    envTex.dispose();
+    pmrem.dispose();
   }
 
   _setupLights() {
@@ -397,110 +437,68 @@ export class MonsterVolcanoEngine {
   }
 
   /**
-   * PHOTOREALISTIC 500 mL MONSTER ENERGY CAN (EMBEDDED DEEP INSIDE THE VOLCANO)
-   * 96-segment LatheGeometry, sculpted Stay-On-Tab, 160 condensation droplets.
+   * 3D MONSTER ENERGY CAN (public/monster.glb), embedded inside the volcano caldera.
+   * Auto-centered and scaled to match the crater opening.
    */
   _buildMonsterCan() {
-    const canTex = createCanTextures();
     this.canGroup = new THREE.Group();
-
-    const profile = [
-      new THREE.Vector2(0.0, -1.78),
-      new THREE.Vector2(0.58, -1.78),
-      new THREE.Vector2(0.66, -1.66),
-      new THREE.Vector2(0.68, -1.48),
-      new THREE.Vector2(0.68, 1.32),
-      new THREE.Vector2(0.65, 1.5),
-      new THREE.Vector2(0.56, 1.66),
-      new THREE.Vector2(0.58, 1.72),
-      new THREE.Vector2(0.53, 1.74),
-      new THREE.Vector2(0.51, 1.67),
-      new THREE.Vector2(0.0, 1.67),
-    ];
-
-    // Main matte-satin black aluminum body with metallic foil claw.
-    // Using LatheGeometry with phiStart = Math.PI maps u = 0.5 (x = 512 on 1024x1024 canvas)
-    // directly to phi = 2*PI -> x = 0, z = +r (dead-center facing camera +Z, zero mirroring).
-    const bodyProfile = [
-      new THREE.Vector2(0.683, -1.49),
-      new THREE.Vector2(0.683, 1.35),
-    ];
-    const bodyGeo = new THREE.LatheGeometry(bodyProfile, 96, Math.PI, Math.PI * 2);
-    this.canBodyMat = new THREE.MeshStandardMaterial({
-      map: canTex.map,
-      emissiveMap: canTex.emissiveMap,
-      emissive: new THREE.Color('#ffffff'),
-      emissiveIntensity: 1.35,
-      roughnessMap: canTex.roughnessMap,
-      metalnessMap: canTex.metalnessMap,
-      roughness: 1.0,
-      metalness: 1.0,
-    });
-    const bodyMesh = new THREE.Mesh(bodyGeo, this.canBodyMat);
-    bodyMesh.rotation.y = 0.0;
-    this.canGroup.add(bodyMesh);
-
-    // Brushed aluminum shoulder, bevel rim, recessed top lid & base
-    const aluMat = new THREE.MeshStandardMaterial({
-      color: '#d4ddd0',
-      roughness: 0.22,
-      metalness: 0.95,
-    });
-    const latheMesh = new THREE.Mesh(new THREE.LatheGeometry(profile, 96), aluMat);
-    this.canGroup.add(latheMesh);
-
-    // Sculpted 3D Stay-On-Tab Pull Ring
-    const tabGroup = new THREE.Group();
-    tabGroup.position.set(0.0, 1.695, 0.0);
-
-    const tabRing = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.024, 12, 28), aluMat);
-    tabRing.rotation.x = Math.PI * 0.5;
-    tabRing.position.z = -0.1;
-    tabGroup.add(tabRing);
-
-    const tabBridge = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.022, 0.23), aluMat);
-    tabBridge.position.z = 0.06;
-    tabGroup.add(tabBridge);
-
-    const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.042, 16), aluMat);
-    rivet.position.z = 0.02;
-    tabGroup.add(rivet);
-    this.canGroup.add(tabGroup);
-
-    // 160 Instanced Glossy Condensation Droplets across upper exposed barrel
-    const dropCount = 160;
-    const dropGeo = new THREE.SphereGeometry(0.017, 6, 6);
-    const dropMat = new THREE.MeshStandardMaterial({
-      color: '#f0ffe8',
-      roughness: 0.06,
-      metalness: 0.3,
-      transparent: true,
-      opacity: 0.78,
-    });
-    const drops = new THREE.InstancedMesh(dropGeo, dropMat, dropCount);
-    const dObj = new THREE.Object3D();
-
-    for (let i = 0; i < dropCount; i++) {
-      const ang = Math.random() * Math.PI * 2.0;
-      const dy = -0.55 + Math.random() * 1.85;
-      const rad = 0.686;
-      dObj.position.set(Math.cos(ang) * rad, dy, Math.sin(ang) * rad);
-      const sx = 0.55 + Math.random() * 0.95;
-      const sy = sx * (1.1 + Math.random() * 0.65);
-      dObj.scale.set(sx, sy, sx * 0.55);
-      dObj.lookAt(Math.cos(ang) * 2.0, dy, Math.sin(ang) * 2.0);
-      dObj.updateMatrix();
-      drops.setMatrixAt(i, dObj.matrix);
-    }
-    drops.instanceMatrix.needsUpdate = true;
-    this.canGroup.add(drops);
-
-    // Seated DEEP INSIDE the volcano caldera (~30% lower barrel occluded by crater rim),
-    // angled dynamically ~12.5 degrees to the left with Monster claw facing straight forward (+Z)
     this.canGroup.position.set(-0.06, 3.2, 0.0);
     this.canGroup.rotation.set(0.05, 0.0, 0.22);
     this.canGroup.scale.setScalar(1.06);
     this.scene.add(this.canGroup);
+
+    this.canMaterials = [];
+
+    const loader = new GLTFLoader();
+    loader.load(
+      `${import.meta.env.BASE_URL}monster.glb`,
+      (gltf) => {
+        if (this.disposed) return;
+
+        const model = gltf.scene;
+        const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+
+        model.traverse((child) => {
+          if (!child.isMesh) return;
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          for (const mat of mats) {
+            if (!mat) continue;
+            if (mat.map) mat.map.anisotropy = Math.min(maxAniso, 8);
+            if (mat.normalMap) mat.normalMap.anisotropy = Math.min(maxAniso, 8);
+            if (mat.metalnessMap) mat.metalnessMap.anisotropy = Math.min(maxAniso, 8);
+            if (mat.roughnessMap) mat.roughnessMap.anisotropy = Math.min(maxAniso, 8);
+            if ('envMapIntensity' in mat) mat.envMapIntensity = 1.25;
+            if ('emissiveIntensity' in mat && mat.emissiveMap) {
+              this.canMaterials.push(mat);
+            }
+            mat.needsUpdate = true;
+          }
+        });
+
+        // Normalize GLB scale & center inside canGroup
+        const box = new THREE.Box3().setFromObject(model);
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+
+        const targetHeight = 3.52;
+        const scale = targetHeight / Math.max(size.y, 0.0001);
+        model.scale.multiplyScalar(scale);
+        model.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+
+        const pivot = new THREE.Group();
+        pivot.rotation.y = this.canSpinAngle;
+        pivot.rotation.y = this.canSpinAngle;
+        pivot.add(model);
+        this.canPivot = pivot;
+        this.canGroup.add(pivot);
+      },
+      undefined,
+      (err) => {
+        console.error('Failed to load monster.glb:', err);
+      }
+    );
   }
 
   triggerSurge(clientX, clientY) {
@@ -604,13 +602,21 @@ export class MonsterVolcanoEngine {
     this.backdropUniforms.uShockTime.value = this.shock.time;
     this.backdropUniforms.uShockStrength.value = this.shock.strength;
 
-    // Monster Energy Can subtle volcanic tremor/breathing while anchored inside crater
-    // Keeps the Monster 3-claw symbol prominently facing straight forward (+Z)
+    // Monster Energy Can continuous spin around its tilted axis + subtle volcanic breathing
+    this.canSpinAngle = (this.canSpinAngle + dt * (0.65 + s * 1.4)) % (Math.PI * 2);
+    if (this.canPivot) {
+      this.canPivot.rotation.y = this.canSpinAngle;
+    }
     this.canGroup.position.y = 3.2 + Math.sin(t * 1.3) * 0.055 + s * 0.14;
-    this.canGroup.rotation.y = Math.sin(t * 0.6) * 0.09 + this.mouse.x * 0.1;
+    this.canGroup.rotation.y = this.mouse.x * 0.1;
     this.canGroup.rotation.x = 0.05 + Math.cos(t * 0.45) * 0.02 - this.mouse.y * 0.05;
     this.canGroup.scale.setScalar(1.06 + Math.sin(t * 1.8) * 0.01 + s * 0.028);
-    this.canBodyMat.emissiveIntensity = 1.3 + Math.sin(t * 4.0) * 0.15 + s * 0.75;
+    if (this.canMaterials) {
+      const eInt = 1.3 + Math.sin(t * 4.0) * 0.15 + s * 0.75;
+      for (const mat of this.canMaterials) {
+        mat.emissiveIntensity = eInt;
+      }
+    }
 
     this.renderer.render(this.scene, this.camera);
   }
@@ -624,6 +630,10 @@ export class MonsterVolcanoEngine {
     window.removeEventListener('touchmove', this._onPointerMove);
     window.removeEventListener('resize', this._onResize);
     this.canvas.removeEventListener('webglcontextlost', this._onContextLost);
+    if (this.envRT) {
+      this.envRT.dispose();
+      this.envRT = null;
+    }
     if (this.renderer) this.renderer.dispose();
   }
 }
