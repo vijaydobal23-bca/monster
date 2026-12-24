@@ -1,7 +1,7 @@
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
-import gsap from 'gsap';
-import { heightAt } from './volcanoShape';
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
+import gsap from "gsap";
+import { heightAt } from "./volcanoShape";
 
 export class MonsterVolcanoEngine {
   constructor(canvas) {
@@ -18,37 +18,36 @@ export class MonsterVolcanoEngine {
       strength: 0.0,
     };
 
+    const w = Math.max(canvas.clientWidth || window.innerWidth, 1);
+    const h = Math.max(canvas.clientHeight || window.innerHeight, 1);
+
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
       alpha: false,
-      powerPreference: 'high-performance',
+      powerPreference: "high-performance",
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    this.renderer.setSize(w, h, false);
     this.renderer.outputEncoding = THREE.sRGBEncoding;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.14;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#040603');
-    this.scene.fog = new THREE.FogExp2('#060904', 0.036);
+    this.scene.background = new THREE.Color("#040603");
+    this.scene.fog = new THREE.FogExp2("#060904", 0.036);
 
-    this.camera = new THREE.PerspectiveCamera(
-      40,
-      window.innerWidth / Math.max(window.innerHeight, 1),
-      0.1,
-      100
-    );
+    this.camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
     this.camera.position.set(0.0, 2.75, 10.6);
 
     this.smokeTime = 0.0;
     this.canSpinAngle = Math.PI;
     this.canPivot = null;
+    this.paused = false;
     this.reducedMotion =
-      typeof window !== 'undefined' &&
+      typeof window !== "undefined" &&
       window.matchMedia &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     this._setupEnvironment();
     this._setupLights();
@@ -60,21 +59,45 @@ export class MonsterVolcanoEngine {
   }
 
   _setupEnvironment() {
-    const c = document.createElement('canvas');
+    const c = document.createElement("canvas");
     c.width = 256;
     c.height = 128;
-    const ctx = c.getContext('2d');
+    const ctx = c.getContext("2d");
 
-    ctx.fillStyle = '#090c08';
+    ctx.fillStyle = "#090c08";
     ctx.fillRect(0, 0, c.width, c.height);
 
     const lobes = [
-      { x: 64, y: 58, r: 58, c0: 'rgba(130,255,30,0.85)', c1: 'rgba(30,90,0,0)' },
-      { x: 192, y: 58, r: 58, c0: 'rgba(255,140,20,0.85)', c1: 'rgba(90,20,0,0)' },
-      { x: 128, y: 26, r: 64, c0: 'rgba(255,240,150,0.85)', c1: 'rgba(80,60,0,0)' },
-      { x: 128, y: 68, r: 42, c0: 'rgba(235,255,220,0.55)', c1: 'rgba(0,0,0,0)' },
-      { x: 24, y: 70, r: 44, c0: 'rgba(180,255,80,0.6)', c1: 'rgba(0,0,0,0)' },
-      { x: 232, y: 70, r: 44, c0: 'rgba(255,180,60,0.6)', c1: 'rgba(0,0,0,0)' },
+      {
+        x: 64,
+        y: 58,
+        r: 58,
+        c0: "rgba(130,255,30,0.85)",
+        c1: "rgba(30,90,0,0)",
+      },
+      {
+        x: 192,
+        y: 58,
+        r: 58,
+        c0: "rgba(255,140,20,0.85)",
+        c1: "rgba(90,20,0,0)",
+      },
+      {
+        x: 128,
+        y: 26,
+        r: 64,
+        c0: "rgba(255,240,150,0.85)",
+        c1: "rgba(80,60,0,0)",
+      },
+      {
+        x: 128,
+        y: 68,
+        r: 42,
+        c0: "rgba(235,255,220,0.55)",
+        c1: "rgba(0,0,0,0)",
+      },
+      { x: 24, y: 70, r: 44, c0: "rgba(180,255,80,0.6)", c1: "rgba(0,0,0,0)" },
+      { x: 232, y: 70, r: 44, c0: "rgba(255,180,60,0.6)", c1: "rgba(0,0,0,0)" },
     ];
     for (const l of lobes) {
       const g = ctx.createRadialGradient(l.x, l.y, 2, l.x, l.y, l.r);
@@ -97,39 +120,39 @@ export class MonsterVolcanoEngine {
   }
 
   _setupLights() {
-    this.scene.add(new THREE.AmbientLight('#1a2214', 0.8));
+    this.scene.add(new THREE.AmbientLight("#1a2214", 0.8));
 
     // Blazing golden-yellow backlight behind the volcano & can
-    this.backLight = new THREE.PointLight('#ffe047', 7.2, 26, 1.45);
+    this.backLight = new THREE.PointLight("#ffe047", 7.2, 26, 1.45);
     this.backLight.position.set(0.0, 4.0, -2.5);
     this.scene.add(this.backLight);
 
     // Toxic-green rim light from left
-    this.leftRimLight = new THREE.DirectionalLight('#7cff1a', 3.4);
+    this.leftRimLight = new THREE.DirectionalLight("#7cff1a", 3.4);
     this.leftRimLight.position.set(-6.0, 5.2, 2.2);
     this.scene.add(this.leftRimLight);
 
     // Fiery orange rim light from right
-    this.rightRimLight = new THREE.DirectionalLight('#ff7b14', 3.0);
+    this.rightRimLight = new THREE.DirectionalLight("#ff7b14", 3.0);
     this.rightRimLight.position.set(6.0, 4.9, 2.0);
     this.scene.add(this.rightRimLight);
 
     // Crisp front-top specular key light for aluminum lid & condensation droplets
-    this.keyLight = new THREE.DirectionalLight('#f4ffe6', 1.65);
+    this.keyLight = new THREE.DirectionalLight("#f4ffe6", 1.65);
     this.keyLight.position.set(1.2, 7.2, 6.8);
     this.scene.add(this.keyLight);
 
     // Subtle front fill light so the matte black can body & green claw pop sharply
-    this.frontFillLight = new THREE.PointLight('#d8ff99', 1.45, 12.0, 1.5);
+    this.frontFillLight = new THREE.PointLight("#d8ff99", 1.45, 12.0, 1.5);
     this.frontFillLight.position.set(0.0, 3.25, 4.2);
     this.scene.add(this.frontFillLight);
 
     // Flickering molten crater uplights illuminating the submerged can base
-    this.craterOrangeLight = new THREE.PointLight('#ff6a00', 5.4, 9.5, 1.7);
+    this.craterOrangeLight = new THREE.PointLight("#ff6a00", 5.4, 9.5, 1.7);
     this.craterOrangeLight.position.set(0.25, 2.35, 0.35);
     this.scene.add(this.craterOrangeLight);
 
-    this.craterGreenLight = new THREE.PointLight('#8cff1a', 4.4, 8.5, 1.7);
+    this.craterGreenLight = new THREE.PointLight("#8cff1a", 4.4, 8.5, 1.7);
     this.craterGreenLight.position.set(-0.25, 2.45, 0.45);
     this.scene.add(this.craterGreenLight);
   }
@@ -327,7 +350,7 @@ export class MonsterVolcanoEngine {
   _buildUserVolcano() {
     const supportsUint32 =
       this.renderer.capabilities.isWebGL2 ||
-      !!this.renderer.extensions.get('OES_element_index_uint');
+      !!this.renderer.extensions.get("OES_element_index_uint");
     const segX = supportsUint32 ? 360 : 240;
     const segZ = supportsUint32 ? 240 : 160;
 
@@ -460,15 +483,19 @@ export class MonsterVolcanoEngine {
 
         model.traverse((child) => {
           if (!child.isMesh) return;
-          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          const mats = Array.isArray(child.material)
+            ? child.material
+            : [child.material];
           for (const mat of mats) {
             if (!mat) continue;
             if (mat.map) mat.map.anisotropy = Math.min(maxAniso, 8);
             if (mat.normalMap) mat.normalMap.anisotropy = Math.min(maxAniso, 8);
-            if (mat.metalnessMap) mat.metalnessMap.anisotropy = Math.min(maxAniso, 8);
-            if (mat.roughnessMap) mat.roughnessMap.anisotropy = Math.min(maxAniso, 8);
-            if ('envMapIntensity' in mat) mat.envMapIntensity = 1.25;
-            if ('emissiveIntensity' in mat && mat.emissiveMap) {
+            if (mat.metalnessMap)
+              mat.metalnessMap.anisotropy = Math.min(maxAniso, 8);
+            if (mat.roughnessMap)
+              mat.roughnessMap.anisotropy = Math.min(maxAniso, 8);
+            if ("envMapIntensity" in mat) mat.envMapIntensity = 1.25;
+            if ("emissiveIntensity" in mat && mat.emissiveMap) {
               this.canMaterials.push(mat);
             }
             mat.needsUpdate = true;
@@ -485,7 +512,11 @@ export class MonsterVolcanoEngine {
         const targetHeight = 3.52;
         const scale = targetHeight / Math.max(size.y, 0.0001);
         model.scale.multiplyScalar(scale);
-        model.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+        model.position.set(
+          -center.x * scale,
+          -center.y * scale,
+          -center.z * scale,
+        );
 
         const pivot = new THREE.Group();
         pivot.rotation.y = this.canSpinAngle;
@@ -496,14 +527,28 @@ export class MonsterVolcanoEngine {
       },
       undefined,
       (err) => {
-        console.error('Failed to load monster.glb:', err);
-      }
+        console.error("Failed to load monster.glb:", err);
+      },
     );
   }
 
+  setPaused(paused) {
+    this.paused = paused;
+    if (!paused && !this.disposed) {
+      this.clock.getDelta();
+    }
+  }
+
   triggerSurge(clientX, clientY) {
-    const nx = typeof clientX === 'number' ? clientX / Math.max(window.innerWidth, 1) : 0.5;
-    const ny = typeof clientY === 'number' ? 1.0 - clientY / Math.max(window.innerHeight, 1) : 0.5;
+    const rect = this.canvas.getBoundingClientRect();
+    const nx =
+      typeof clientX === 'number'
+        ? (clientX - rect.left) / Math.max(rect.width || window.innerWidth, 1)
+        : 0.5;
+    const ny =
+      typeof clientY === 'number'
+        ? 1.0 - (clientY - rect.top) / Math.max(rect.height || window.innerHeight, 1)
+        : 0.5;
 
     this.shock.center.set(nx, ny);
     this.shock.time = 0.0;
@@ -519,33 +564,39 @@ export class MonsterVolcanoEngine {
         value: 1.0,
         shake: 0.0,
         duration: 0.28,
-        ease: 'power2.out',
+        ease: "power2.out",
         onComplete: () => {
-          gsap.to(this.surge, { value: 0.0, duration: 1.5, ease: 'power2.inOut' });
+          gsap.to(this.surge, {
+            value: 0.0,
+            duration: 1.5,
+            ease: "power2.inOut",
+          });
         },
-      }
+      },
     );
 
     gsap.to(this.shock, {
       time: 1.9,
       strength: 0.0,
       duration: 1.35,
-      ease: 'power2.out',
+      ease: "power2.out",
     });
   }
 
   _bindEvents() {
     this._onPointerMove = (e) => {
-      const cx = e.touches && e.touches.length ? e.touches[0].clientX : e.clientX;
-      const cy = e.touches && e.touches.length ? e.touches[0].clientY : e.clientY;
+      const cx =
+        e.touches && e.touches.length ? e.touches[0].clientX : e.clientX;
+      const cy =
+        e.touches && e.touches.length ? e.touches[0].clientY : e.clientY;
       this.mouse.tx = (cx / Math.max(window.innerWidth, 1)) * 2.0 - 1.0;
       this.mouse.ty = -((cy / Math.max(window.innerHeight, 1)) * 2.0 - 1.0);
     };
 
     this._onResize = () => {
       if (this.disposed) return;
-      const w = window.innerWidth;
-      const h = Math.max(window.innerHeight, 1);
+      const w = Math.max(this.canvas.clientWidth || window.innerWidth, 1);
+      const h = Math.max(this.canvas.clientHeight || window.innerHeight, 1);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h, false);
@@ -557,15 +608,24 @@ export class MonsterVolcanoEngine {
       if (this.rafId) cancelAnimationFrame(this.rafId);
     };
 
-    window.addEventListener('mousemove', this._onPointerMove, { passive: true });
-    window.addEventListener('touchmove', this._onPointerMove, { passive: true });
-    window.addEventListener('resize', this._onResize);
-    this.canvas.addEventListener('webglcontextlost', this._onContextLost, false);
+    window.addEventListener("mousemove", this._onPointerMove, {
+      passive: true,
+    });
+    window.addEventListener("touchmove", this._onPointerMove, {
+      passive: true,
+    });
+    window.addEventListener("resize", this._onResize);
+    this.canvas.addEventListener(
+      "webglcontextlost",
+      this._onContextLost,
+      false,
+    );
   }
 
   _animate() {
     if (this.disposed) return;
     this.rafId = requestAnimationFrame(() => this._animate());
+    if (this.paused) return;
 
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const t = this.clock.elapsedTime;
@@ -577,19 +637,25 @@ export class MonsterVolcanoEngine {
     this.mouse.x += (this.mouse.tx - this.mouse.x) * 0.055;
     this.mouse.y += (this.mouse.ty - this.mouse.y) * 0.055;
 
-    const flicker = 0.94 + Math.sin(t * 7.8) * 0.035 + Math.cos(t * 13.4) * 0.025 + s * 0.26;
+    const flicker =
+      0.94 + Math.sin(t * 7.8) * 0.035 + Math.cos(t * 13.4) * 0.025 + s * 0.26;
 
     // Smooth camera parallax + subtle drift + volcanic surge micro-shake
     const shakeX = (Math.random() - 0.5) * this.surge.shake;
     const shakeY = (Math.random() - 0.5) * this.surge.shake;
-    this.camera.position.x = this.mouse.x * 0.62 + Math.sin(t * 0.34) * 0.15 + shakeX;
-    this.camera.position.y = 2.75 + this.mouse.y * 0.34 + Math.cos(t * 0.27) * 0.08 + shakeY;
+    this.camera.position.x =
+      this.mouse.x * 0.62 + Math.sin(t * 0.34) * 0.15 + shakeX;
+    this.camera.position.y =
+      2.75 + this.mouse.y * 0.34 + Math.cos(t * 0.27) * 0.08 + shakeY;
     this.camera.lookAt(0.0, 2.75, 0.0);
 
     // Dynamic lights
-    this.backLight.intensity = (6.8 + Math.sin(t * 5.2) * 0.7 + s * 4.8) * flicker;
-    this.craterOrangeLight.intensity = (5.2 + Math.sin(t * 6.5) * 0.8 + s * 4.5) * flicker;
-    this.craterGreenLight.intensity = (4.4 + Math.cos(t * 7.2) * 0.7 + s * 4.0) * flicker;
+    this.backLight.intensity =
+      (6.8 + Math.sin(t * 5.2) * 0.7 + s * 4.8) * flicker;
+    this.craterOrangeLight.intensity =
+      (5.2 + Math.sin(t * 6.5) * 0.8 + s * 4.5) * flicker;
+    this.craterGreenLight.intensity =
+      (4.4 + Math.cos(t * 7.2) * 0.7 + s * 4.0) * flicker;
 
     // Update volcano & smoke backdrop uniforms
     this.volcanoUniforms.uTime.value = t;
@@ -603,13 +669,15 @@ export class MonsterVolcanoEngine {
     this.backdropUniforms.uShockStrength.value = this.shock.strength;
 
     // Monster Energy Can continuous spin around its tilted axis + subtle volcanic breathing
-    this.canSpinAngle = (this.canSpinAngle + dt * (0.65 + s * 1.4)) % (Math.PI * 2);
+    this.canSpinAngle =
+      (this.canSpinAngle + dt * (0.65 + s * 1.4)) % (Math.PI * 2);
     if (this.canPivot) {
       this.canPivot.rotation.y = this.canSpinAngle;
     }
     this.canGroup.position.y = 3.2 + Math.sin(t * 1.3) * 0.055 + s * 0.14;
     this.canGroup.rotation.y = this.mouse.x * 0.1;
-    this.canGroup.rotation.x = 0.05 + Math.cos(t * 0.45) * 0.02 - this.mouse.y * 0.05;
+    this.canGroup.rotation.x =
+      0.05 + Math.cos(t * 0.45) * 0.02 - this.mouse.y * 0.05;
     this.canGroup.scale.setScalar(1.06 + Math.sin(t * 1.8) * 0.01 + s * 0.028);
     if (this.canMaterials) {
       const eInt = 1.3 + Math.sin(t * 4.0) * 0.15 + s * 0.75;
@@ -626,10 +694,10 @@ export class MonsterVolcanoEngine {
     if (this.rafId) cancelAnimationFrame(this.rafId);
     gsap.killTweensOf(this.surge);
     gsap.killTweensOf(this.shock);
-    window.removeEventListener('mousemove', this._onPointerMove);
-    window.removeEventListener('touchmove', this._onPointerMove);
-    window.removeEventListener('resize', this._onResize);
-    this.canvas.removeEventListener('webglcontextlost', this._onContextLost);
+    window.removeEventListener("mousemove", this._onPointerMove);
+    window.removeEventListener("touchmove", this._onPointerMove);
+    window.removeEventListener("resize", this._onResize);
+    this.canvas.removeEventListener("webglcontextlost", this._onContextLost);
     if (this.envRT) {
       this.envRT.dispose();
       this.envRT = null;

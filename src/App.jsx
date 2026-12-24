@@ -1,25 +1,34 @@
 import { useEffect, useRef, useState } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { MonsterVolcanoEngine } from './engine/MonsterVolcanoEngine';
 import { MonsterClawLogoSVG, SocialIconSVG } from './components/Icons';
 import { ShopModal } from './components/ShopModal';
+import CanShowcase from './components/CanShowcase';
 
-const NAV_ITEMS = ['HOME', 'UNLEASHED', 'PRODUCT', 'PROMOTION', 'WHERE TO BUY'];
-const SOCIALS = ['facebook', 'instagram', 'linkedin', 'tiktok'];
+gsap.registerPlugin(ScrollTrigger);
+
+const NAV_ITEMS = ["HOME", "UNLEASHED", "PRODUCT", "PROMOTION", "WHERE TO BUY"];
+const SOCIALS = ["facebook", "instagram", "linkedin", "tiktok"];
 
 export default function App() {
+  const pageRef = useRef(null);
+  const heroRef = useRef(null);
+  const heroOverlayRef = useRef(null);
+  const showcaseRef = useRef(null);
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
   const toastTimer = useRef(null);
 
-  const [activeNav, setActiveNav] = useState('HOME');
+  const [activeNav, setActiveNav] = useState("HOME");
   const [webglFailed, setWebglFailed] = useState(false);
-  const [toast, setToast] = useState('');
+  const [toast, setToast] = useState("");
   const [shopOpen, setShopOpen] = useState(false);
 
   function showToast(msg) {
     setToast(msg);
     if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(''), 2600);
+    toastTimer.current = setTimeout(() => setToast(""), 2600);
   }
 
   useEffect(() => {
@@ -31,11 +40,26 @@ export default function App() {
     try {
       engineRef.current = new MonsterVolcanoEngine(canvasRef.current);
     } catch (err) {
-      console.error('WebGL initialization failed:', err);
+      console.error("WebGL initialization failed:", err);
       setWebglFailed(true);
     }
 
+    // Pause hero volcano WebGL loop once completely scrolled off-screen
+    let heroObserver = null;
+    if (heroRef.current && 'IntersectionObserver' in window) {
+      heroObserver = new IntersectionObserver(
+        ([entry]) => {
+          if (engineRef.current) {
+            engineRef.current.setPaused(!entry.isIntersecting);
+          }
+        },
+        { threshold: 0 }
+      );
+      heroObserver.observe(heroRef.current);
+    }
+
     return () => {
+      if (heroObserver) heroObserver.disconnect();
       if (toastTimer.current) clearTimeout(toastTimer.current);
       if (engineRef.current) {
         engineRef.current.dispose();
@@ -44,19 +68,83 @@ export default function App() {
     };
   }, []);
 
+  // Smooth scroll-linked transition from Hero Volcano into full-bleed 3D Can Showcase
+  useEffect(() => {
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (calm) return undefined;
+
+    const ctx = gsap.context(() => {
+      if (heroRef.current && canvasRef.current) {
+        gsap.to(canvasRef.current, {
+          scale: 1.07,
+          opacity: 0.15,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: heroRef.current,
+            start: 'top top',
+            end: 'bottom top',
+            scrub: 0.6,
+          },
+        });
+      }
+
+      if (heroRef.current && heroOverlayRef.current) {
+        gsap.to(heroOverlayRef.current, {
+          y: -60,
+          opacity: 0,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: heroRef.current,
+            start: 'top top',
+            end: '75% top',
+            scrub: 0.5,
+          },
+        });
+      }
+
+      if (showcaseRef.current) {
+        ScrollTrigger.create({
+          trigger: showcaseRef.current,
+          start: 'top 50%',
+          end: 'bottom 20%',
+          onEnter: () => setActiveNav('PRODUCT'),
+          onLeaveBack: () => setActiveNav('HOME'),
+        });
+      }
+    }, pageRef);
+
+    return () => ctx.revert();
+  }, []);
+
   function handleCanvasClick(e) {
     if (engineRef.current) {
       engineRef.current.triggerSurge(e.clientX, e.clientY);
     }
   }
 
+  function scrollToSection(ref) {
+    if (ref.current) {
+      ref.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
   function handleNavClick(item) {
     setActiveNav(item);
-    if (item === 'UNLEASHED') {
+    if (item === 'HOME') {
+      scrollToSection(heroRef);
+      showToast('MONSTER ENERGY — HOME');
+    } else if (item === 'PRODUCT') {
+      scrollToSection(showcaseRef);
+      showToast('EXPLORING 3D DROP');
+    } else if (item === 'UNLEASHED') {
+      scrollToSection(heroRef);
       if (engineRef.current) {
-        engineRef.current.triggerSurge(window.innerWidth * 0.5, window.innerHeight * 0.5);
+        engineRef.current.triggerSurge(
+          window.innerWidth * 0.5,
+          window.innerHeight * 0.5,
+        );
       }
-      showToast('VOLCANIC SURGE UNLEASHED');
+      showToast("VOLCANIC SURGE UNLEASHED");
     } else {
       showToast(`MONSTER ENERGY — ${item}`);
     }
@@ -64,140 +152,190 @@ export default function App() {
 
   function handleShopOpen() {
     if (engineRef.current) {
-      engineRef.current.triggerSurge(window.innerWidth * 0.5, window.innerHeight * 0.5);
+      engineRef.current.triggerSurge(
+        window.innerWidth * 0.5,
+        window.innerHeight * 0.5,
+      );
     }
     setShopOpen(true);
   }
 
   function handleAddToCart() {
     setShopOpen(false);
-    showToast('ADDED TO TACTICAL LOADOUT CART');
+    showToast("ADDED TO TACTICAL LOADOUT CART");
   }
 
   return (
-    <div className="relative w-full h-full overflow-hidden">
-      {/* Full-Screen 3D WebGL Canvas or CSS Fallback */}
-      {webglFailed ? (
-        <div className="webgl-fallback" />
-      ) : (
-        <canvas id="webgl-canvas" ref={canvasRef} onClick={handleCanvasClick} />
-      )}
-
-      {/* Clean Reference UI Overlay (Bottom-Right COMPLETELY EMPTY) */}
-      <div className="relative z-10 w-full h-full flex flex-col justify-between p-4 sm:p-6 md:p-8 pointer-events-none">
-        {/* TOP NAVIGATION BAR */}
-        <header className="w-full flex items-center justify-between gap-3 pointer-events-auto">
-          {/* Top-Left: Monster Energy 3-Claw SVG + Wordmark */}
-          <div
-            className="flex items-center gap-2.5 cursor-pointer"
-            onClick={() => handleNavClick('HOME')}
-          >
-            <MonsterClawLogoSVG />
-            <div className="flex flex-col leading-none">
-              <span className="font-display text-lg sm:text-xl tracking-wider text-white drop-shadow">
-                MONSTER
-              </span>
-              <span className="font-nav text-[10px] sm:text-[11px] tracking-[0.38em] text-lime-300/90 font-bold mt-0.5">
-                ENERGY
-              </span>
-            </div>
-          </div>
-
-          {/* Top-Center: Translucent Frosted Glass Capsule Navbar */}
-          <nav className="hidden lg:flex items-center gap-7 px-8 py-3 rounded-full nav-capsule">
-            {NAV_ITEMS.map((item) => {
-              const isActive = activeNav === item;
-              return (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => handleNavClick(item)}
-                  className={`nav-link font-nav text-xs font-bold tracking-[0.16em] uppercase ${
-                    isActive ? 'text-white nav-link-active' : 'text-white/80'
-                  }`}
-                >
-                  {item}
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Top-Right: Acid-Lime-Yellow SHOP NOW Pill Button */}
-          <button
-            type="button"
-            onClick={handleShopOpen}
-            className="shop-btn flex items-center gap-2.5 pl-4 pr-1.5 py-1.5 rounded-full text-black font-nav font-bold text-xs tracking-widest uppercase cursor-pointer"
-          >
-            <span>SHOP NOW</span>
-            <span className="w-7 h-7 rounded-full bg-white flex items-center justify-center shadow-sm">
-              <svg
-                width={13}
-                height={13}
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#0a0d08"
-                strokeWidth={2.8}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <line x1={7} y1={17} x2={17} y2={7} />
-                <polyline points="7 7 17 7 17 17" />
-              </svg>
+    <div ref={pageRef} className="relative w-full min-h-screen bg-[#040603] overflow-x-clip">
+      {/* FIXED TOP NAVIGATION BAR */}
+      <header className="fixed top-0 left-0 right-0 z-30 w-full flex items-center justify-between gap-3 p-4 sm:p-6 md:px-8 md:py-6 pointer-events-none">
+        {/* Top-Left: Monster Energy 3-Claw SVG + Wordmark */}
+        <div
+          className="flex items-center gap-2.5 cursor-pointer pointer-events-auto"
+          onClick={() => handleNavClick('HOME')}
+        >
+          <MonsterClawLogoSVG />
+          <div className="flex flex-col leading-none">
+            <span className="font-display text-lg sm:text-xl tracking-wider text-white drop-shadow">
+              MONSTER
             </span>
-          </button>
-        </header>
-
-        {/* MIDDLE ROW: Left Social Stack & Upper-Right Tactical Copy */}
-        <div className="w-full flex items-start justify-between my-auto pt-4 sm:pt-0">
-          <aside className="flex flex-col gap-3 pointer-events-auto">
-            {SOCIALS.map((name) => (
-              <button
-                key={name}
-                type="button"
-                aria-label={name}
-                onClick={() => showToast(`MONSTER ENERGY ON ${name.toUpperCase()}`)}
-                className="social-btn w-10 h-10 rounded-full flex items-center justify-center text-white/90 cursor-pointer"
-              >
-                <SocialIconSVG name={name} />
-              </button>
-            ))}
-          </aside>
-
-          <div className="max-w-[220px] sm:max-w-[295px] md:max-w-[335px] text-right pr-1 sm:pr-2">
-            <p className="font-grit text-[11px] sm:text-xs md:text-sm leading-relaxed text-white/95 tracking-wide drop-shadow-[0_2px_12px_rgba(0,0,0,0.92)]">
-              TEAR INTO A CAN OF THE MEANEST ENERGY DRINK ON THE PLANET, MONSTER ENERGY X CALL OF
-              DUTY BLACK OPS 7
-            </p>
+            <span className="font-nav text-[10px] sm:text-[11px] tracking-[0.38em] text-lime-300/90 font-bold mt-0.5">
+              ENERGY
+            </span>
           </div>
         </div>
 
-        {/* BOTTOM ROW: Bottom-Left Campaign Headline ONLY (Bottom-Right COMPLETELY CLEAR) */}
-        <footer className="w-full flex items-end justify-between pb-1 sm:pb-2">
-          <div className="flex flex-col items-start max-w-xl">
-            <span className="font-grit text-xs sm:text-sm md:text-base tracking-widest glow-lime mb-1">
-              CALL OF DUTY BLACK OPS 7
-            </span>
-            <h1 className="font-display text-4xl sm:text-6xl md:text-7xl leading-[0.92] text-white uppercase headline-shadow">
-              AWAKEN THE MONSTER
-            </h1>
-            <div className="flex flex-wrap items-baseline gap-2.5 sm:gap-3.5 mt-1">
-              <span className="font-display text-3xl sm:text-5xl md:text-6xl leading-none text-white uppercase headline-shadow">
-                WITHIN
-              </span>
-              <span className="font-grit text-3xl sm:text-5xl md:text-6xl leading-none glow-lime uppercase">
-                CAFFEINE
-              </span>
+        {/* Top-Center: Translucent Frosted Glass Capsule Navbar */}
+        <nav className="hidden lg:flex items-center gap-7 px-8 py-3 rounded-full nav-capsule pointer-events-auto">
+          {NAV_ITEMS.map((item) => {
+            const isActive = activeNav === item;
+            return (
+              <button
+                key={item}
+                type="button"
+                onClick={() => handleNavClick(item)}
+                className={`nav-link font-nav text-xs font-bold tracking-[0.16em] uppercase ${
+                  isActive ? 'text-white nav-link-active' : 'text-white/80'
+                }`}
+              >
+                {item}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Top-Right: Acid-Lime-Yellow SHOP NOW Pill Button */}
+        <button
+          type="button"
+          onClick={handleShopOpen}
+          className="shop-btn flex items-center gap-2.5 pl-4 pr-1.5 py-1.5 rounded-full text-black font-nav font-bold text-xs tracking-widest uppercase cursor-pointer pointer-events-auto"
+        >
+          <span>SHOP NOW</span>
+          <span className="w-7 h-7 rounded-full bg-white flex items-center justify-center shadow-sm">
+            <svg
+              width={13}
+              height={13}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#0a0d08"
+              strokeWidth={2.8}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <line x1={7} y1={17} x2={17} y2={7} />
+              <polyline points="7 7 17 7 17 17" />
+            </svg>
+          </span>
+        </button>
+      </header>
+
+      {/* SECTION 1: HERO VOLCANO & 3D MONSTER CAN */}
+      <section
+        id="hero-section"
+        ref={heroRef}
+        className="relative w-full h-screen min-h-[600px] overflow-hidden"
+      >
+        {/* Full-Screen 3D WebGL Canvas or CSS Fallback */}
+        {webglFailed ? (
+          <div className="webgl-fallback" />
+        ) : (
+          <canvas id="webgl-canvas" ref={canvasRef} onClick={handleCanvasClick} />
+        )}
+
+        {/* Clean Reference UI Overlay (Bottom-Right COMPLETELY EMPTY) */}
+        <div
+          ref={heroOverlayRef}
+          className="relative z-10 w-full h-full flex flex-col justify-between p-4 pt-24 sm:p-6 sm:pt-28 md:p-8 md:pt-28 pointer-events-none"
+        >
+          {/* MIDDLE ROW: Left Social Stack & Upper-Right Tactical Copy */}
+          <div className="w-full flex items-start justify-between my-auto pt-4 sm:pt-0">
+            <aside className="flex flex-col gap-3 pointer-events-auto">
+              {SOCIALS.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-label={name}
+                  onClick={() => showToast(`MONSTER ENERGY ON ${name.toUpperCase()}`)}
+                  className="social-btn w-10 h-10 rounded-full flex items-center justify-center text-white/90 cursor-pointer"
+                >
+                  <SocialIconSVG name={name} />
+                </button>
+              ))}
+            </aside>
+
+            <div className="max-w-[220px] sm:max-w-[295px] md:max-w-[335px] text-right pr-1 sm:pr-2">
+              <p className="font-grit text-[11px] sm:text-xs md:text-sm leading-relaxed text-white/95 tracking-wide drop-shadow-[0_2px_12px_rgba(0,0,0,0.92)]">
+                TEAR INTO A CAN OF THE MEANEST ENERGY DRINK ON THE PLANET, MONSTER ENERGY X CALL OF
+                DUTY BLACK OPS 7
+              </p>
             </div>
           </div>
-        </footer>
-      </div>
+
+          {/* BOTTOM ROW: Bottom-Left Campaign Headline + Center Scroll Cue */}
+          <footer className="relative w-full flex items-end justify-between pb-1 sm:pb-2">
+            <div className="flex flex-col items-start max-w-xl">
+              <span className="font-grit text-xs sm:text-sm md:text-base tracking-widest glow-lime mb-1">
+                CALL OF DUTY BLACK OPS 7
+              </span>
+              <h1 className="font-display text-4xl sm:text-6xl md:text-7xl leading-[0.92] text-white uppercase headline-shadow">
+                AWAKEN THE MONSTER
+              </h1>
+              <div className="flex flex-wrap items-baseline gap-2.5 sm:gap-3.5 mt-1">
+                <span className="font-display text-3xl sm:text-5xl md:text-6xl leading-none text-white uppercase headline-shadow">
+                  WITHIN
+                </span>
+                <span className="font-grit text-3xl sm:text-5xl md:text-6xl leading-none glow-lime uppercase">
+                  CAFFEINE
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => scrollToSection(showcaseRef)}
+              aria-label="Scroll to 3D can showcase"
+              className="hidden md:flex flex-col items-center gap-1.5 absolute left-1/2 -translate-x-1/2 bottom-2 text-white/75 hover:text-lime-300 transition-colors pointer-events-auto cursor-pointer"
+            >
+              <span className="font-nav text-[10px] font-bold tracking-[0.28em] uppercase">
+                Scroll
+              </span>
+              <svg
+                className="scroll-cue-arrow"
+                width={18}
+                height={18}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#a6ff1a"
+                strokeWidth={2.2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
+          </footer>
+        </div>
+      </section>
+
+      {/* FEATHERED SCROLL TRANSITION BRIDGE */}
+      <div className="section-bridge" />
+
+      {/* SECTION 2: FULL-BLEED SCROLL-DRIVEN 3D CAN SHOWCASE */}
+      <section id="showcase-section" ref={showcaseRef} className="relative z-10 w-full bg-[#040603]">
+        <CanShowcase onShopOpen={handleShopOpen} />
+      </section>
 
       {/* Interactive Shop Now Preview Modal */}
-      {shopOpen && <ShopModal onClose={() => setShopOpen(false)} onAddToCart={handleAddToCart} />}
+      {shopOpen && (
+        <ShopModal
+          onClose={() => setShopOpen(false)}
+          onAddToCart={handleAddToCart}
+        />
+      )}
 
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 px-5 py-2.5 rounded-full toast-pill font-nav text-xs font-bold tracking-widest text-lime-300 uppercase pointer-events-none">
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 px-5 py-2.5 rounded-full toast-pill font-nav text-xs font-bold tracking-widest text-lime-300 uppercase pointer-events-none">
           {toast}
         </div>
       )}
