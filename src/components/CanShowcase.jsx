@@ -4,6 +4,9 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { createIcePedestals } from "../engine/icePedestals";
+import MRainCanvas from "./MRainCanvas";
+import { RevealChars, RevealLine, RevealWords } from "./RevealText";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -52,6 +55,7 @@ function disposeMaterial(mat) {
   const mapKeys = [
     "map",
     "normalMap",
+    "bumpMap",
     "metalnessMap",
     "roughnessMap",
     "emissiveMap",
@@ -136,21 +140,16 @@ function createContactShadowTexture() {
   return tex;
 }
 
-function buildStudioPodiums() {
+function buildIcePodiumGroup() {
   const group = new THREE.Group();
-  const floorY = -3.45; // extends cleanly past bottom viewport edge
+  const baseY = -3.45; // extends cleanly past the bottom viewport edge
 
-  // Sleek matte obsidian/charcoal architectural blocks (high contrast on acid-lime)
-  const plasterMat = new THREE.MeshStandardMaterial({
-    color: "#1a2018",
-    roughness: 0.78,
-    metalness: 0.14,
+  const [left, middle, right] = createIcePedestals({
+    leftHeight: 2.35,
+    middleHeight: 2.85,
+    rightHeight: 2.35,
   });
-  const stepMat = new THREE.MeshStandardMaterial({
-    color: "#242d21",
-    roughness: 0.74,
-    metalness: 0.18,
-  });
+
   const shadowTex = createContactShadowTexture();
   const shadowMat = new THREE.MeshBasicMaterial({
     map: shadowTex,
@@ -158,51 +157,25 @@ function buildStudioPodiums() {
     depthWrite: false,
   });
 
-  const addShadow = (x, y, z, r) => {
-    const s = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), shadowMat);
+  const pedestals = [left, middle, right];
+  pedestals.forEach((ped) => {
+    ped.position.y = baseY;
+    group.add(ped);
+
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), shadowMat);
     s.rotation.x = -Math.PI / 2;
-    s.position.set(x, y + 0.008, z);
-    group.add(s);
+    s.position.set(0, ped.userData.topY + 0.008, 0);
+    ped.add(s);
+  });
+
+  return {
+    group,
+    tops: {
+      left: baseY + left.userData.topY,
+      middle: baseY + middle.userData.topY,
+      right: baseY + right.userData.topY,
+    },
   };
-
-  const addBlock = (x, z, w, d, top, shadowR) => {
-    const h = top - floorY;
-    const block = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), plasterMat);
-    block.position.set(x, floorY + h / 2, z);
-    block.castShadow = true;
-    block.receiveShadow = true;
-    group.add(block);
-    if (shadowR) addShadow(x, top, z, shadowR);
-  };
-
-  // Compact staggered matte architectural block stands
-  addBlock(-2.45, -0.3, 1.75, 1.35, -1.1, 0.72); // Left block (White Monster)
-  addBlock(0.0, -0.85, 1.7, 1.35, -0.6, 0.72); // Center back tall block (Original Green hero)
-  addBlock(2.45, 0.15, 1.8, 1.4, -1.1, 0.76); // Right front block (Mango Loco)
-
-  // Compact front-center 2-tier stepped circular plinth
-  const stepBottomTop = -2.25;
-  const stepBottomH = stepBottomTop - floorY;
-  const stepTopH = 0.18;
-  const stepBottom = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.22, 1.24, stepBottomH, 64),
-    stepMat
-  );
-  stepBottom.position.set(-0.12, floorY + stepBottomH / 2, 0.72);
-  stepBottom.castShadow = true;
-  stepBottom.receiveShadow = true;
-  group.add(stepBottom);
-
-  const stepTop = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.82, 0.84, stepTopH, 64),
-    plasterMat
-  );
-  stepTop.position.set(-0.12, stepBottomTop + stepTopH / 2, 0.72);
-  stepTop.castShadow = true;
-  stepTop.receiveShadow = true;
-  group.add(stepTop);
-
-  return group;
 }
 
 const dots = (variant) =>
@@ -308,10 +281,15 @@ export default function CanShowcase({ onShopOpen }) {
       loadCanModel(loader, CAN_MODELS[2], maxAniso, third.children[0], () => disposed);
     };
 
-    // Clean matte architectural plaster block stands + stepped round disc (from reference)
-    const podiums = buildStudioPodiums();
+    // Carved translucent glacier-ice pedestals with flat snow caps
+    const { group: podiums, tops } = buildIcePodiumGroup();
     podiums.position.y = -6;
     world.add(podiums);
+
+    const canHalfH = TARGET_CAN_HEIGHT / 2;
+    const heroLandY = tops.middle + canHalfH * 0.85;
+    const mangoLandY = tops.right + canHalfH * 0.92;
+    const whiteLandY = tops.left + canHalfH * 0.85;
 
     const resize = () => {
       const w = el.clientWidth;
@@ -366,8 +344,8 @@ export default function CanShowcase({ onShopOpen }) {
         [2.25, { x: -2.6, y: 0 }],
         [3, { x: -2.4, y: 0.1 }],
         [3.4, { x: -1.6, y: 0 }],
-        [3.8, { x: 0, y: 0.8, z: -0.85 }],
-        [4.4, { x: 0, y: 0.85, z: -0.85 }],
+        [3.8, { x: 0, y: heroLandY - 0.05, z: 0 }],
+        [4.4, { x: 0, y: heroLandY, z: 0 }],
         [5.4, {}],
         [5.8, { x: -1.4, y: -6, z: 0 }],
         [6.05, { y: 1.1 }, 5.8],
@@ -389,8 +367,8 @@ export default function CanShowcase({ onShopOpen }) {
       // Second: Mango Loco (monster_energy_drink_mango_flavor.glb)
       keys(second.position, { x: 0.75, y: -1.05, z: 0 }, [
         [1.4, { x: 1.4, y: 6 }, 0.75],
-        [3.6, { x: 2.45, y: -7, z: 0.15 }, 3.55],
-        [4.4, { y: 0.47, z: 0.15 }, 3.7],
+        [3.6, { x: 2.6, y: -7, z: 0 }, 3.55],
+        [4.4, { y: mangoLandY, z: 0 }, 3.7],
         [5.4, {}],
         [5.8, { x: 0.75, y: -7, z: 0 }],
         [6.7, { y: -1.05 }, 6.1],
@@ -402,8 +380,8 @@ export default function CanShowcase({ onShopOpen }) {
       gsap.set(second.scale, { x: 0.92, y: 0.92, z: 0.92 });
 
       // Third: White Monster Ultra (white_monster_3d_scan.glb)
-      keys(third.position, { x: -2.45, y: -7, z: -0.3 }, [
-        [4.3, { y: 0.35 }, 3.5, "power2.out"],
+      keys(third.position, { x: -2.6, y: -7, z: 0 }, [
+        [4.3, { y: whiteLandY }, 3.5, "power2.out"],
         [5.8, { y: -7 }, 5.4],
       ]);
       gsap.set(third.scale, { x: 0.85, y: 0.85, z: 0.85 });
@@ -411,6 +389,12 @@ export default function CanShowcase({ onShopOpen }) {
       keys(podiums.position, { y: -7 }, [
         [4.4, { y: 0 }, 3.7, "power2.out"],
         [5.8, { y: -7 }, 5.4],
+      ]);
+      // Show the M symbol shower only while the 3 cans land & rest on the ice pedestals
+      keys(".cs-m-rain", { autoAlpha: 0 }, [
+        [4.3, { autoAlpha: 1 }, 3.7, "power2.out"],
+        [5.4, {}],
+        [5.75, { autoAlpha: 0 }, 5.4],
       ]);
 
       keys(".cs-intro", { y: "0cqh" }, [[1.5, { y: "-110cqh" }, 0.75]]);
@@ -443,6 +427,85 @@ export default function CanShowcase({ onShopOpen }) {
       keys(".cs-outro", { x: "100cqw" }, [
         [6.6, { x: "0cqw" }, 5.85, "power2.out"],
       ]);
+
+      // Masked GSAP text reveal animations on every showcase text element
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (!calm) {
+        // Intro "UNLEASHED" — staggered per-character reveal as showcase enters view
+        gsap.from(".cs-intro-reveal", {
+          yPercent: 125,
+          skewY: 6,
+          opacity: 0,
+          duration: 0.78,
+          stagger: 0.045,
+          ease: "power4.out",
+          scrollTrigger: {
+            trigger: rootEl,
+            start: "top 80%",
+            toggleActions: "play none none reverse",
+          },
+        });
+
+        // Opening copy & CTA reveal on entering showcase
+        gsap.from([".cs-copy-reveal", ".cs-cta-reveal"], {
+          yPercent: 120,
+          opacity: 0,
+          duration: 0.55,
+          stagger: 0.03,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: rootEl,
+            start: "top 75%",
+            toggleActions: "play none none reverse",
+          },
+        });
+
+        // Scrubbed line-by-line reveal on "RELENTLESS / ENERGY WITH / ZERO LIMITS"
+        tl.fromTo(
+          ".cs-headline-reveal",
+          { yPercent: 125, skewY: 5, opacity: 0 },
+          {
+            yPercent: 0,
+            skewY: 0,
+            opacity: 1,
+            duration: 0.45,
+            stagger: 0.09,
+            ease: "power3.out",
+          },
+          0.92,
+        );
+
+        // Scrubbed word reveal on "STAY CHARGED" marquee
+        tl.fromTo(
+          ".cs-marquee-reveal",
+          { yPercent: 120, skewX: -8, opacity: 0 },
+          {
+            yPercent: 0,
+            skewX: 0,
+            opacity: 1,
+            duration: 0.42,
+            stagger: 0.1,
+            ease: "power3.out",
+          },
+          2.9,
+        );
+
+        // Scrubbed per-character reveal on outro "UNLEASHED"
+        tl.fromTo(
+          ".cs-outro-reveal",
+          { yPercent: 130, skewY: 6, opacity: 0 },
+          {
+            yPercent: 0,
+            skewY: 0,
+            opacity: 1,
+            duration: 0.52,
+            stagger: 0.04,
+            ease: "power4.out",
+          },
+          5.88,
+        );
+      }
+
       tl.to({}, { duration: Math.max(7.3 - tl.duration(), 0.01) });
     }, rootEl);
 
@@ -497,7 +560,13 @@ export default function CanShowcase({ onShopOpen }) {
   return (
     <div ref={root} className="can-showcase">
       <div className="cs-stage">
-        <h2 className="cs-big cs-intro">UNLEASHED</h2>
+        <h2 className="cs-big cs-intro">
+          <RevealChars
+            text="UNLEASHED"
+            innerClassName="cs-intro-reveal"
+            maskClassName="reveal-mask-display"
+          />
+        </h2>
         {dots("obsidian")}
         <div className="cs-wipe cs-wipe-lime">{dots("lime-wipe")}</div>
         <div className="cs-photo" aria-hidden="true">
@@ -516,27 +585,56 @@ export default function CanShowcase({ onShopOpen }) {
             />
           </svg>
         </div>
-        <div className="cs-big cs-marquee">STAY CHARGED</div>
+        <div className="cs-big cs-marquee">
+          <RevealWords
+            text="STAY CHARGED"
+            innerClassName="cs-marquee-reveal"
+            maskClassName="reveal-mask-display"
+          />
+        </div>
+        <MRainCanvas observeRef={root} />
         <div className="cs-wipe cs-wipe-obsidian">{dots("obsidian")}</div>
-        <div className="cs-big cs-outro">UNLEASHED</div>
+        <div className="cs-big cs-outro">
+          <RevealChars
+            text="UNLEASHED"
+            innerClassName="cs-outro-reveal"
+            maskClassName="reveal-mask-display"
+          />
+        </div>
         <div ref={mount} className="cs-gl" />
         <h3 className="cs-headline">
-          RELENTLESS
-          <br />
-          ENERGY WITH
-          <br />
-          ZERO LIMITS
+          <RevealLine
+            innerClassName="cs-headline-reveal"
+            maskClassName="reveal-mask-block reveal-mask-display"
+          >
+            RELENTLESS
+          </RevealLine>
+          <RevealLine
+            innerClassName="cs-headline-reveal"
+            maskClassName="reveal-mask-block reveal-mask-display"
+          >
+            ENERGY WITH
+          </RevealLine>
+          <RevealLine
+            innerClassName="cs-headline-reveal"
+            maskClassName="reveal-mask-block reveal-mask-display"
+          >
+            ZERO LIMITS
+          </RevealLine>
         </h3>
         <div className="cs-ui">
           <p className="cs-copy">
-            Big flavour for long nights. No reason not to try it.
+            <RevealWords
+              text="Big flavour for long nights. No reason not to try it."
+              innerClassName="cs-copy-reveal"
+            />
           </p>
           <button
             type="button"
             className="cs-cta shop-btn"
             onClick={onShopOpen}
           >
-            TRY IT NOW
+            <RevealLine innerClassName="cs-cta-reveal">TRY IT NOW</RevealLine>
           </button>
         </div>
       </div>

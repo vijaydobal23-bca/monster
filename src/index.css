@@ -188,6 +188,29 @@ body,
   animation: scroll-bob 1.8s ease-in-out infinite;
 }
 
+/* GSAP Masked Text Reveal Helpers */
+.reveal-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding: 0.1em 0.08em 0.14em 0.05em;
+  margin: -0.1em -0.08em -0.14em -0.05em;
+}
+
+.reveal-mask-display {
+  padding: 0.16em 0.1em 0.2em 0.08em;
+  margin: -0.16em -0.1em -0.2em -0.08em;
+}
+
+.reveal-mask-block {
+  display: block;
+}
+
+.reveal-inner {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+
 /* Custom Dark Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
@@ -233,15 +256,15 @@ body,
 
 .cs-big,
 .cs-headline {
-  font-family: 'Anton', Impact, sans-serif;
-  line-height: 1.06;
+  font-family: 'Permanent Marker', cursive;
+  line-height: 1.14;
   white-space: nowrap;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
 }
 
 .cs-big {
-  font-size: 20cqw;
-  top: 28cqh;
+  font-size: 14cqw;
+  top: 32cqh;
   left: 5cqw;
   color: #a6ff1a;
   text-shadow: 0 0 36px rgba(145, 255, 20, 0.35), 0 8px 30px rgba(0, 0, 0, 0.7);
@@ -255,16 +278,25 @@ body,
 }
 
 .cs-gl,
-.cs-ui {
+.cs-ui,
+.cs-m-rain {
   inset: 0;
   pointer-events: none;
+}
+
+.cs-m-rain {
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  visibility: hidden;
 }
 
 .cs-headline {
   width: 100%;
   top: 14cqh;
   text-align: center;
-  font-size: 8cqw;
+  font-size: 6.5cqw;
   color: #060a03;
 }
 

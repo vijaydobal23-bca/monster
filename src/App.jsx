@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import Lenis from 'lenis';
+import 'lenis/dist/lenis.css';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { MonsterVolcanoEngine } from './engine/MonsterVolcanoEngine';
 import { MonsterClawLogoSVG, SocialIconSVG } from './components/Icons';
 import { ShopModal } from './components/ShopModal';
 import CanShowcase from './components/CanShowcase';
+import { RevealChars, RevealLine, RevealWords } from './components/RevealText';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -18,6 +21,7 @@ export default function App() {
   const showcaseRef = useRef(null);
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
+  const lenisRef = useRef(null);
   const toastTimer = useRef(null);
 
   const [activeNav, setActiveNav] = useState("HOME");
@@ -46,14 +50,14 @@ export default function App() {
 
     // Pause hero volcano WebGL loop once completely scrolled off-screen
     let heroObserver = null;
-    if (heroRef.current && 'IntersectionObserver' in window) {
+    if (heroRef.current && "IntersectionObserver" in window) {
       heroObserver = new IntersectionObserver(
         ([entry]) => {
           if (engineRef.current) {
             engineRef.current.setPaused(!entry.isIntersecting);
           }
         },
-        { threshold: 0 }
+        { threshold: 0 },
       );
       heroObserver.observe(heroRef.current);
     }
@@ -68,21 +72,145 @@ export default function App() {
     };
   }, []);
 
-  // Smooth scroll-linked transition from Hero Volcano into full-bleed 3D Can Showcase
+  // Lenis buttery smooth scrolling synced with GSAP ScrollTrigger
   useEffect(() => {
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (calm) return undefined;
 
+    const lenis = new Lenis({
+      lerp: 0.085,
+      smoothWheel: true,
+      wheelMultiplier: 0.95,
+      touchMultiplier: 1.5,
+    });
+    lenisRef.current = lenis;
+
+    lenis.on('scroll', ScrollTrigger.update);
+    const updateLenis = (time) => {
+      lenis.raf(time * 1000);
+    };
+    gsap.ticker.add(updateLenis);
+    gsap.ticker.lagSmoothing(0);
+
+    return () => {
+      gsap.ticker.remove(updateLenis);
+      lenis.destroy();
+      lenisRef.current = null;
+    };
+  }, []);
+
+  // Pause background smooth scroll when Shop Modal is open
+  useEffect(() => {
+    if (!lenisRef.current) return;
+    if (shopOpen) lenisRef.current.stop();
+    else lenisRef.current.start();
+  }, [shopOpen]);
+
+  // Smooth scroll-linked transition from Hero Volcano into full-bleed 3D Can Showcase
+  // + GSAP masked text reveal animations for every hero text element
+  useEffect(() => {
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (calm) return undefined;
+
     const ctx = gsap.context(() => {
+      // Staggered hero masked text reveals on page load
+      const revealTl = gsap.timeline({
+        defaults: { ease: 'power4.out' },
+        delay: 0.08,
+      });
+
+      revealTl
+        .from('.hero-brand-reveal', {
+          yPercent: 120,
+          opacity: 0,
+          duration: 0.65,
+          stagger: 0.07,
+        })
+        .from(
+          '.hero-nav-reveal',
+          {
+            yPercent: 120,
+            opacity: 0,
+            duration: 0.55,
+            stagger: 0.05,
+          },
+          '-=0.45',
+        )
+        .from(
+          '.hero-eyebrow-reveal',
+          {
+            yPercent: 125,
+            skewY: 4,
+            opacity: 0,
+            duration: 0.7,
+            stagger: 0.04,
+          },
+          '-=0.4',
+        )
+        .from(
+          '.hero-headline-reveal',
+          {
+            yPercent: 118,
+            skewY: 5,
+            opacity: 0,
+            duration: 0.85,
+            stagger: 0.08,
+          },
+          '-=0.52',
+        )
+        .from(
+          '.hero-within-reveal',
+          {
+            yPercent: 120,
+            rotate: 4,
+            opacity: 0,
+            duration: 0.72,
+            stagger: 0.035,
+          },
+          '-=0.58',
+        )
+        .from(
+          '.hero-caffeine-reveal',
+          {
+            yPercent: 130,
+            scale: 0.88,
+            skewX: -6,
+            opacity: 0,
+            duration: 0.78,
+            stagger: 0.04,
+            ease: 'back.out(1.4)',
+          },
+          '-=0.52',
+        )
+        .from(
+          '.hero-copy-reveal',
+          {
+            yPercent: 120,
+            opacity: 0,
+            duration: 0.6,
+            stagger: 0.025,
+          },
+          '-=0.68',
+        )
+        .from(
+          '.hero-cue-reveal',
+          {
+            yPercent: 120,
+            opacity: 0,
+            duration: 0.55,
+          },
+          '-=0.3',
+        );
+
       if (heroRef.current && canvasRef.current) {
         gsap.to(canvasRef.current, {
           scale: 1.07,
           opacity: 0.15,
-          ease: 'none',
+          ease: "none",
           scrollTrigger: {
             trigger: heroRef.current,
-            start: 'top top',
-            end: 'bottom top',
+            start: "top top",
+            end: "bottom top",
             scrub: 0.6,
           },
         });
@@ -92,11 +220,11 @@ export default function App() {
         gsap.to(heroOverlayRef.current, {
           y: -60,
           opacity: 0,
-          ease: 'none',
+          ease: "none",
           scrollTrigger: {
             trigger: heroRef.current,
-            start: 'top top',
-            end: '75% top',
+            start: "top top",
+            end: "75% top",
             scrub: 0.5,
           },
         });
@@ -105,10 +233,10 @@ export default function App() {
       if (showcaseRef.current) {
         ScrollTrigger.create({
           trigger: showcaseRef.current,
-          start: 'top 50%',
-          end: 'bottom 20%',
-          onEnter: () => setActiveNav('PRODUCT'),
-          onLeaveBack: () => setActiveNav('HOME'),
+          start: "top 50%",
+          end: "bottom 20%",
+          onEnter: () => setActiveNav("PRODUCT"),
+          onLeaveBack: () => setActiveNav("HOME"),
         });
       }
     }, pageRef);
@@ -123,20 +251,23 @@ export default function App() {
   }
 
   function scrollToSection(ref) {
-    if (ref.current) {
-      ref.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!ref.current) return;
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(ref.current, { duration: 1.25 });
+    } else {
+      ref.current.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }
 
   function handleNavClick(item) {
     setActiveNav(item);
-    if (item === 'HOME') {
+    if (item === "HOME") {
       scrollToSection(heroRef);
-      showToast('MONSTER ENERGY — HOME');
-    } else if (item === 'PRODUCT') {
+      showToast("MONSTER ENERGY — HOME");
+    } else if (item === "PRODUCT") {
       scrollToSection(showcaseRef);
-      showToast('EXPLORING 3D DROP');
-    } else if (item === 'UNLEASHED') {
+      showToast("EXPLORING 3D DROP");
+    } else if (item === "UNLEASHED") {
       scrollToSection(heroRef);
       if (engineRef.current) {
         engineRef.current.triggerSurge(
@@ -166,21 +297,24 @@ export default function App() {
   }
 
   return (
-    <div ref={pageRef} className="relative w-full min-h-screen bg-[#040603] overflow-x-clip">
+    <div
+      ref={pageRef}
+      className="relative w-full min-h-screen bg-[#040603] overflow-x-clip"
+    >
       {/* FIXED TOP NAVIGATION BAR */}
       <header className="fixed top-0 left-0 right-0 z-30 w-full flex items-center justify-between gap-3 p-4 sm:p-6 md:px-8 md:py-6 pointer-events-none">
         {/* Top-Left: Monster Energy 3-Claw SVG + Wordmark */}
         <div
           className="flex items-center gap-2.5 cursor-pointer pointer-events-auto"
-          onClick={() => handleNavClick('HOME')}
+          onClick={() => handleNavClick("HOME")}
         >
           <MonsterClawLogoSVG />
           <div className="flex flex-col leading-none">
             <span className="font-display text-lg sm:text-xl tracking-wider text-white drop-shadow">
-              MONSTER
+              <RevealLine innerClassName="hero-brand-reveal">MONSTER</RevealLine>
             </span>
             <span className="font-nav text-[10px] sm:text-[11px] tracking-[0.38em] text-lime-300/90 font-bold mt-0.5">
-              ENERGY
+              <RevealLine innerClassName="hero-brand-reveal">ENERGY</RevealLine>
             </span>
           </div>
         </div>
@@ -195,10 +329,10 @@ export default function App() {
                 type="button"
                 onClick={() => handleNavClick(item)}
                 className={`nav-link font-nav text-xs font-bold tracking-[0.16em] uppercase ${
-                  isActive ? 'text-white nav-link-active' : 'text-white/80'
+                  isActive ? "text-white nav-link-active" : "text-white/80"
                 }`}
               >
-                {item}
+                <RevealLine innerClassName="hero-nav-reveal">{item}</RevealLine>
               </button>
             );
           })}
@@ -210,7 +344,7 @@ export default function App() {
           onClick={handleShopOpen}
           className="shop-btn flex items-center gap-2.5 pl-4 pr-1.5 py-1.5 rounded-full text-black font-nav font-bold text-xs tracking-widest uppercase cursor-pointer pointer-events-auto"
         >
-          <span>SHOP NOW</span>
+          <RevealLine innerClassName="hero-nav-reveal">SHOP NOW</RevealLine>
           <span className="w-7 h-7 rounded-full bg-white flex items-center justify-center shadow-sm">
             <svg
               width={13}
@@ -239,7 +373,11 @@ export default function App() {
         {webglFailed ? (
           <div className="webgl-fallback" />
         ) : (
-          <canvas id="webgl-canvas" ref={canvasRef} onClick={handleCanvasClick} />
+          <canvas
+            id="webgl-canvas"
+            ref={canvasRef}
+            onClick={handleCanvasClick}
+          />
         )}
 
         {/* Clean Reference UI Overlay (Bottom-Right COMPLETELY EMPTY) */}
@@ -255,7 +393,9 @@ export default function App() {
                   key={name}
                   type="button"
                   aria-label={name}
-                  onClick={() => showToast(`MONSTER ENERGY ON ${name.toUpperCase()}`)}
+                  onClick={() =>
+                    showToast(`MONSTER ENERGY ON ${name.toUpperCase()}`)
+                  }
                   className="social-btn w-10 h-10 rounded-full flex items-center justify-center text-white/90 cursor-pointer"
                 >
                   <SocialIconSVG name={name} />
@@ -265,8 +405,10 @@ export default function App() {
 
             <div className="max-w-[220px] sm:max-w-[295px] md:max-w-[335px] text-right pr-1 sm:pr-2">
               <p className="font-grit text-[11px] sm:text-xs md:text-sm leading-relaxed text-white/95 tracking-wide drop-shadow-[0_2px_12px_rgba(0,0,0,0.92)]">
-                TEAR INTO A CAN OF THE MEANEST ENERGY DRINK ON THE PLANET, MONSTER ENERGY X CALL OF
-                DUTY BLACK OPS 7
+                <RevealWords
+                  text="TEAR INTO A CAN OF THE MEANEST ENERGY DRINK ON THE PLANET, MONSTER ENERGY X CALL OF DUTY BLACK OPS 7"
+                  innerClassName="hero-copy-reveal"
+                />
               </p>
             </div>
           </div>
@@ -275,17 +417,33 @@ export default function App() {
           <footer className="relative w-full flex items-end justify-between pb-1 sm:pb-2">
             <div className="flex flex-col items-start max-w-xl">
               <span className="font-grit text-xs sm:text-sm md:text-base tracking-widest glow-lime mb-1">
-                CALL OF DUTY BLACK OPS 7
+                <RevealWords
+                  text="CALL OF DUTY BLACK OPS 7"
+                  innerClassName="hero-eyebrow-reveal"
+                  maskClassName="reveal-mask-display"
+                />
               </span>
               <h1 className="font-display text-4xl sm:text-6xl md:text-7xl leading-[0.92] text-white uppercase headline-shadow">
-                AWAKEN THE MONSTER
+                <RevealWords
+                  text="AWAKEN THE MONSTER"
+                  innerClassName="hero-headline-reveal"
+                  maskClassName="reveal-mask-display"
+                />
               </h1>
               <div className="flex flex-wrap items-baseline gap-2.5 sm:gap-3.5 mt-1">
                 <span className="font-display text-3xl sm:text-5xl md:text-6xl leading-none text-white uppercase headline-shadow">
-                  WITHIN
+                  <RevealChars
+                    text="WITHIN"
+                    innerClassName="hero-within-reveal"
+                    maskClassName="reveal-mask-display"
+                  />
                 </span>
                 <span className="font-grit text-3xl sm:text-5xl md:text-6xl leading-none glow-lime uppercase">
-                  CAFFEINE
+                  <RevealChars
+                    text="CAFFEINE"
+                    innerClassName="hero-caffeine-reveal"
+                    maskClassName="reveal-mask-display"
+                  />
                 </span>
               </div>
             </div>
@@ -297,7 +455,7 @@ export default function App() {
               className="hidden md:flex flex-col items-center gap-1.5 absolute left-1/2 -translate-x-1/2 bottom-2 text-white/75 hover:text-lime-300 transition-colors pointer-events-auto cursor-pointer"
             >
               <span className="font-nav text-[10px] font-bold tracking-[0.28em] uppercase">
-                Scroll
+                <RevealLine innerClassName="hero-cue-reveal">Scroll</RevealLine>
               </span>
               <svg
                 className="scroll-cue-arrow"
@@ -321,7 +479,11 @@ export default function App() {
       <div className="section-bridge" />
 
       {/* SECTION 2: FULL-BLEED SCROLL-DRIVEN 3D CAN SHOWCASE */}
-      <section id="showcase-section" ref={showcaseRef} className="relative z-10 w-full bg-[#040603]">
+      <section
+        id="showcase-section"
+        ref={showcaseRef}
+        className="relative z-10 w-full bg-[#040603]"
+      >
         <CanShowcase onShopOpen={handleShopOpen} />
       </section>
 
