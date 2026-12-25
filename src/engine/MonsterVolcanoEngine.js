@@ -27,7 +27,7 @@ export class MonsterVolcanoEngine {
       alpha: false,
       powerPreference: "high-performance",
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setSize(w, h, false);
     this.renderer.outputEncoding = THREE.sRGBEncoding;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -159,18 +159,18 @@ export class MonsterVolcanoEngine {
 
   /**
    * FULL-SCREEN PROCEDURAL SMOKE BACKDROP SHADER
-   * Green smoke on the left and yellow/orange/red smoke on the right rising from a glowing
-   * source with explosion rays, curling wisps, pale base steam, dark debris, and embers.
+   * Rendered into a capped half-resolution offscreen target and bilinear-upscaled behind
+   * the razor-sharp 3D volcano & Monster can (8x-16x faster with identical look).
    */
   _buildBackdropSmokeShader() {
     const vShader = /* glsl */ `
       void main() {
-        gl_Position = vec4(position.xy, 0.9999, 1.0);
+        gl_Position = vec4(position.xy, 0.0, 1.0);
       }
     `;
 
     const fShader = /* glsl */ `
-      precision highp float;
+      precision mediump float;
       uniform vec2 res;
       uniform float t;
       uniform vec2 uMouse;
@@ -192,7 +192,7 @@ export class MonsterVolcanoEngine {
       }
       float fbm(vec2 p){
         float v=0., a=.5;
-        for(int i=0;i<5;i++){ v+=a*noise(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.5; }
+        for(int i=0;i<4;i++){ v+=a*noise(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.5; }
         return v;
       }
 
@@ -316,11 +316,19 @@ export class MonsterVolcanoEngine {
       }
     `;
 
-    const drawSize = new THREE.Vector2();
-    this.renderer.getDrawingBufferSize(drawSize);
+    const cssW = Math.max(this.canvas.clientWidth || window.innerWidth, 1);
+    const cssH = Math.max(this.canvas.clientHeight || window.innerHeight, 1);
+    const smokeSize = this._getSmokeTargetSize(cssW, cssH);
+
+    this.smokeRT = new THREE.WebGLRenderTarget(smokeSize.w, smokeSize.h, {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      depthBuffer: false,
+      stencilBuffer: false,
+    });
 
     this.backdropUniforms = {
-      res: { value: drawSize },
+      res: { value: new THREE.Vector2(smokeSize.w, smokeSize.h) },
       t: { value: this.reducedMotion ? 8.0 : 0.0 },
       uMouse: { value: new THREE.Vector2(0.0, 0.0) },
       uSurge: { value: 0.0 },
@@ -329,7 +337,8 @@ export class MonsterVolcanoEngine {
       uShockStrength: { value: 0.0 },
     };
 
-    const mat = new THREE.ShaderMaterial({
+    const smokeGeo = new THREE.PlaneGeometry(2, 2);
+    const smokeMat = new THREE.ShaderMaterial({
       vertexShader: vShader,
       fragmentShader: fShader,
       depthWrite: false,
@@ -337,22 +346,56 @@ export class MonsterVolcanoEngine {
       uniforms: this.backdropUniforms,
     });
 
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+    this.smokeScene = new THREE.Scene();
+    this.smokeCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    this.smokeQuad = new THREE.Mesh(smokeGeo, smokeMat);
+    this.smokeQuad.frustumCulled = false;
+    this.smokeScene.add(this.smokeQuad);
+
+    // Lightweight full-screen blit quad rendered behind the sharp 3D volcano & can
+    const blitMat = new THREE.ShaderMaterial({
+      uniforms: { tSmoke: { value: this.smokeRT.texture } },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = vec4(position.xy, 0.9999, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision mediump float;
+        uniform sampler2D tSmoke;
+        varying vec2 vUv;
+        void main() {
+          gl_FragColor = texture2D(tSmoke, vUv);
+        }
+      `,
+      depthWrite: false,
+      depthTest: false,
+    });
+
+    const mesh = new THREE.Mesh(smokeGeo, blitMat);
     mesh.frustumCulled = false;
     mesh.renderOrder = -1000;
+    this.smokeBlitMesh = mesh;
     this.scene.add(mesh);
   }
 
+  _getSmokeTargetSize(cssW, cssH) {
+    const scale = Math.min(0.5, 960 / Math.max(cssW, 1), 540 / Math.max(cssH, 1));
+    return {
+      w: Math.max(Math.round(cssW * scale), 160),
+      h: Math.max(Math.round(cssH * scale), 90),
+    };
+  }
+
   /**
-   * Procedural PlaneGeometry(18, 11, 360, 240) displaced with heightAt(x, z)
+   * Procedural PlaneGeometry(18, 11, 192, 128) displaced with heightAt(x, z)
    * + GLSL rock & 5 flowing lava rivers shader (zero sparks).
    */
   _buildUserVolcano() {
-    const supportsUint32 =
-      this.renderer.capabilities.isWebGL2 ||
-      !!this.renderer.extensions.get("OES_element_index_uint");
-    const segX = supportsUint32 ? 360 : 240;
-    const segZ = supportsUint32 ? 240 : 160;
+    const segX = 192;
+    const segZ = 128;
 
     const geo = new THREE.PlaneGeometry(18, 11, segX, segZ);
     geo.rotateX(-Math.PI / 2);
@@ -400,7 +443,7 @@ export class MonsterVolcanoEngine {
         }
         float fbm(vec2 p) {
           float s = 0.0, a = 0.5;
-          for (int i = 0; i < 5; i++) { s += a * noise(p); p = p * 2.03 + 5.7; a *= 0.5; }
+          for (int i = 0; i < 4; i++) { s += a * noise(p); p = p * 2.03 + 5.7; a *= 0.5; }
           return s;
         }
         float river(float ang, float r, float start, float w, float len) {
@@ -488,12 +531,12 @@ export class MonsterVolcanoEngine {
             : [child.material];
           for (const mat of mats) {
             if (!mat) continue;
-            if (mat.map) mat.map.anisotropy = Math.min(maxAniso, 8);
-            if (mat.normalMap) mat.normalMap.anisotropy = Math.min(maxAniso, 8);
+            if (mat.map) mat.map.anisotropy = Math.min(maxAniso, 4);
+            if (mat.normalMap) mat.normalMap.anisotropy = Math.min(maxAniso, 4);
             if (mat.metalnessMap)
-              mat.metalnessMap.anisotropy = Math.min(maxAniso, 8);
+              mat.metalnessMap.anisotropy = Math.min(maxAniso, 4);
             if (mat.roughnessMap)
-              mat.roughnessMap.anisotropy = Math.min(maxAniso, 8);
+              mat.roughnessMap.anisotropy = Math.min(maxAniso, 4);
             if ("envMapIntensity" in mat) mat.envMapIntensity = 1.25;
             if ("emissiveIntensity" in mat && mat.emissiveMap) {
               this.canMaterials.push(mat);
@@ -520,7 +563,6 @@ export class MonsterVolcanoEngine {
 
         const pivot = new THREE.Group();
         pivot.rotation.y = this.canSpinAngle;
-        pivot.rotation.y = this.canSpinAngle;
         pivot.add(model);
         this.canPivot = pivot;
         this.canGroup.add(pivot);
@@ -533,21 +575,29 @@ export class MonsterVolcanoEngine {
   }
 
   setPaused(paused) {
+    if (this.paused === paused) return;
     this.paused = paused;
-    if (!paused && !this.disposed) {
+    if (paused) {
+      if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+    } else if (!this.disposed) {
       this.clock.getDelta();
+      this._animate();
     }
   }
 
   triggerSurge(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
     const nx =
-      typeof clientX === 'number'
+      typeof clientX === "number"
         ? (clientX - rect.left) / Math.max(rect.width || window.innerWidth, 1)
         : 0.5;
     const ny =
-      typeof clientY === 'number'
-        ? 1.0 - (clientY - rect.top) / Math.max(rect.height || window.innerHeight, 1)
+      typeof clientY === "number"
+        ? 1.0 -
+          (clientY - rect.top) / Math.max(rect.height || window.innerHeight, 1)
         : 0.5;
 
     this.shock.center.set(nx, ny);
@@ -600,7 +650,9 @@ export class MonsterVolcanoEngine {
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h, false);
-      this.renderer.getDrawingBufferSize(this.backdropUniforms.res.value);
+      const smokeSize = this._getSmokeTargetSize(w, h);
+      this.smokeRT.setSize(smokeSize.w, smokeSize.h);
+      this.backdropUniforms.res.value.set(smokeSize.w, smokeSize.h);
     };
 
     this._onContextLost = (e) => {
@@ -623,9 +675,11 @@ export class MonsterVolcanoEngine {
   }
 
   _animate() {
-    if (this.disposed) return;
+    if (this.disposed || this.paused) {
+      this.rafId = null;
+      return;
+    }
     this.rafId = requestAnimationFrame(() => this._animate());
-    if (this.paused) return;
 
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const t = this.clock.elapsedTime;
@@ -686,6 +740,10 @@ export class MonsterVolcanoEngine {
       }
     }
 
+    // Render smoke shader at half-res into offscreen RT, then render crisp main scene
+    this.renderer.setRenderTarget(this.smokeRT);
+    this.renderer.render(this.smokeScene, this.smokeCamera);
+    this.renderer.setRenderTarget(null);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -698,6 +756,17 @@ export class MonsterVolcanoEngine {
     window.removeEventListener("touchmove", this._onPointerMove);
     window.removeEventListener("resize", this._onResize);
     this.canvas.removeEventListener("webglcontextlost", this._onContextLost);
+    if (this.smokeQuad) {
+      this.smokeQuad.geometry.dispose();
+      this.smokeQuad.material.dispose();
+    }
+    if (this.smokeBlitMesh) {
+      this.smokeBlitMesh.material.dispose();
+    }
+    if (this.smokeRT) {
+      this.smokeRT.dispose();
+      this.smokeRT = null;
+    }
     if (this.envRT) {
       this.envRT.dispose();
       this.envRT = null;

@@ -14,22 +14,25 @@ const CAN_MODELS = [
     id: "hero",
     file: "monster.glb",
     rotY: Math.PI, // front Monster claw facing camera
+    castShadow: true, // low-poly (1.6k verts) — safe for real-time shadows
   },
   {
     id: "mango",
     file: "monster_energy_drink_mango_flavor.glb",
     rotY: 0,
+    castShadow: false, // high-poly (89k verts) — uses soft contact shadow on stand
   },
   {
     id: "white",
     file: "white_monster_3d_scan.glb",
     rotY: 0,
+    castShadow: false, // high-poly (31k verts) — uses soft contact shadow on stand
   },
 ];
 
 function enhanceMaterialTextures(mat, maxAniso) {
   if (!mat) return;
-  const aniso = Math.min(maxAniso || 1, 8);
+  const aniso = Math.min(maxAniso || 1, 4);
   const mapKeys = [
     "map",
     "normalMap",
@@ -80,7 +83,7 @@ function loadCanModel(loader, spec, maxAniso, targetGroup, isDisposed) {
       const model = gltf.scene;
       model.traverse((child) => {
         if (!child.isMesh) return;
-        child.castShadow = true;
+        child.castShadow = !!spec.castShadow;
         child.receiveShadow = true;
         const mats = Array.isArray(child.material)
           ? child.material
@@ -235,7 +238,7 @@ export default function CanShowcase({ onShopOpen }) {
     let disposed = false;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
@@ -259,7 +262,7 @@ export default function CanShowcase({ onShopOpen }) {
     const sun = new THREE.DirectionalLight("#fffaf4", 1.35);
     sun.position.set(4, 7, 6);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(512, 512);
     sun.shadow.camera.near = 1;
     sun.shadow.camera.far = 22;
     sun.shadow.camera.left = -6;
@@ -282,17 +285,28 @@ export default function CanShowcase({ onShopOpen }) {
     const world = new THREE.Group();
     scene.add(world);
 
-    // Load all 3 real GLB cans from public/ (outer = GSAP scroll, inner = idle float)
+    // Load hero monster.glb immediately (cached from hero); defer heavy GLBs (19MB+)
+    // until user nears the showcase so initial page load stays fast.
     const loader = new GLTFLoader();
     const cans = CAN_MODELS.map((spec) => {
       const outer = new THREE.Group();
       const inner = new THREE.Group();
       outer.add(inner);
       world.add(outer);
-      loadCanModel(loader, spec, maxAniso, inner, () => disposed);
+      if (spec.id === "hero") {
+        loadCanModel(loader, spec, maxAniso, inner, () => disposed);
+      }
       return outer;
     });
     const [hero, second, third] = cans;
+
+    let heavyLoaded = false;
+    const ensureHeavyModels = () => {
+      if (heavyLoaded || disposed) return;
+      heavyLoaded = true;
+      loadCanModel(loader, CAN_MODELS[1], maxAniso, second.children[0], () => disposed);
+      loadCanModel(loader, CAN_MODELS[2], maxAniso, third.children[0], () => disposed);
+    };
 
     // Clean matte architectural plaster block stands + stepped round disc (from reference)
     const podiums = buildStudioPodiums();
@@ -310,9 +324,8 @@ export default function CanShowcase({ onShopOpen }) {
     resize();
     window.addEventListener("resize", resize);
 
-    let isVisible = true;
-    renderer.setAnimationLoop((ms) => {
-      if (!isVisible) return;
+    let isLooping = false;
+    const renderLoop = (ms) => {
       if (!calm) {
         cans.forEach((c, i) => {
           c.children[0].position.y = Math.sin(ms / 700 + i) * 0.08;
@@ -320,7 +333,13 @@ export default function CanShowcase({ onShopOpen }) {
         });
       }
       renderer.render(scene, camera);
-    });
+    };
+    const setLoopActive = (active) => {
+      if (active === isLooping || disposed) return;
+      isLooping = active;
+      renderer.setAnimationLoop(active ? renderLoop : null);
+    };
+    setLoopActive(true);
 
     const ctx = gsap.context(() => {
       // times are seconds, scrubbed smoothly with scroll across 700vh
@@ -427,23 +446,40 @@ export default function CanShowcase({ onShopOpen }) {
       tl.to({}, { duration: Math.max(7.3 - tl.duration(), 0.01) });
     }, rootEl);
 
-    let observer = null;
+    // Pause render loop completely when off-screen & preload heavy GLBs as user approaches
+    let viewObserver = null;
+    let preloadObserver = null;
     if ("IntersectionObserver" in window) {
-      observer = new IntersectionObserver(
+      viewObserver = new IntersectionObserver(
         ([entry]) => {
-          isVisible = entry.isIntersecting;
+          setLoopActive(entry.isIntersecting);
+          if (entry.isIntersecting) ensureHeavyModels();
         },
         { threshold: 0 },
       );
-      observer.observe(rootEl);
+      viewObserver.observe(rootEl);
+
+      preloadObserver = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting) {
+            ensureHeavyModels();
+            preloadObserver.disconnect();
+          }
+        },
+        { rootMargin: "1000px 0px" },
+      );
+      preloadObserver.observe(rootEl);
+    } else {
+      ensureHeavyModels();
     }
 
     return () => {
       disposed = true;
-      if (observer) observer.disconnect();
+      if (viewObserver) viewObserver.disconnect();
+      if (preloadObserver) preloadObserver.disconnect();
       ctx.revert();
       window.removeEventListener("resize", resize);
-      renderer.setAnimationLoop(null);
+      setLoopActive(false);
       scene.traverse((o) => {
         if (o.geometry) o.geometry.dispose();
         if (o.material) {
