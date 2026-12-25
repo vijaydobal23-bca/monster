@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
 import gsap from 'gsap';
@@ -6,8 +6,9 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { MonsterVolcanoEngine } from './engine/MonsterVolcanoEngine';
 import { MonsterClawLogoSVG, SocialIconSVG } from './components/Icons';
 import { ShopModal } from './components/ShopModal';
-import CanShowcase from './components/CanShowcase';
 import { RevealChars, RevealLine, RevealWords } from './components/RevealText';
+
+const CanShowcase = lazy(() => import('./components/CanShowcase'));
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -28,6 +29,7 @@ export default function App() {
   const [webglFailed, setWebglFailed] = useState(false);
   const [toast, setToast] = useState("");
   const [shopOpen, setShopOpen] = useState(false);
+  const [mountShowcase, setMountShowcase] = useState(false);
 
   function showToast(msg) {
     setToast(msg);
@@ -41,11 +43,42 @@ export default function App() {
       return undefined;
     }
 
+    let idleId = null;
+    let fallbackTimer = null;
+    const scheduleShowcaseMount = () => {
+      if (idleId !== null || fallbackTimer !== null) return;
+      if ("requestIdleCallback" in window) {
+        idleId = window.requestIdleCallback(() => setMountShowcase(true), {
+          timeout: 1200,
+        });
+      } else {
+        fallbackTimer = window.setTimeout(() => setMountShowcase(true), 400);
+      }
+    };
+
     try {
-      engineRef.current = new MonsterVolcanoEngine(canvasRef.current);
+      engineRef.current = new MonsterVolcanoEngine(canvasRef.current, {
+        onCanReady: scheduleShowcaseMount,
+      });
     } catch (err) {
       console.error("WebGL initialization failed:", err);
       setWebglFailed(true);
+      scheduleShowcaseMount();
+    }
+
+    // Also mount showcase immediately if the user scrolls near it early
+    let showcaseMountObserver = null;
+    if (showcaseRef.current && "IntersectionObserver" in window) {
+      showcaseMountObserver = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting) {
+            setMountShowcase(true);
+            showcaseMountObserver.disconnect();
+          }
+        },
+        { rootMargin: "1200px 0px" },
+      );
+      showcaseMountObserver.observe(showcaseRef.current);
     }
 
     // Pause hero volcano WebGL loop once completely scrolled off-screen
@@ -63,6 +96,11 @@ export default function App() {
     }
 
     return () => {
+      if (idleId !== null && "cancelIdleCallback" in window) {
+        window.cancelIdleCallback(idleId);
+      }
+      if (fallbackTimer !== null) clearTimeout(fallbackTimer);
+      if (showcaseMountObserver) showcaseMountObserver.disconnect();
       if (heroObserver) heroObserver.disconnect();
       if (toastTimer.current) clearTimeout(toastTimer.current);
       if (engineRef.current) {
@@ -74,7 +112,7 @@ export default function App() {
 
   // Lenis buttery smooth scrolling synced with GSAP ScrollTrigger
   useEffect(() => {
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (calm) return undefined;
 
     const lenis = new Lenis({
@@ -85,7 +123,7 @@ export default function App() {
     });
     lenisRef.current = lenis;
 
-    lenis.on('scroll', ScrollTrigger.update);
+    lenis.on("scroll", ScrollTrigger.update);
     const updateLenis = (time) => {
       lenis.raf(time * 1000);
     };
@@ -115,29 +153,29 @@ export default function App() {
     const ctx = gsap.context(() => {
       // Staggered hero masked text reveals on page load
       const revealTl = gsap.timeline({
-        defaults: { ease: 'power4.out' },
+        defaults: { ease: "power4.out" },
         delay: 0.08,
       });
 
       revealTl
-        .from('.hero-brand-reveal', {
+        .from(".hero-brand-reveal", {
           yPercent: 120,
           opacity: 0,
           duration: 0.65,
           stagger: 0.07,
         })
         .from(
-          '.hero-nav-reveal',
+          ".hero-nav-reveal",
           {
             yPercent: 120,
             opacity: 0,
             duration: 0.55,
             stagger: 0.05,
           },
-          '-=0.45',
+          "-=0.45",
         )
         .from(
-          '.hero-eyebrow-reveal',
+          ".hero-eyebrow-reveal",
           {
             yPercent: 125,
             skewY: 4,
@@ -145,10 +183,10 @@ export default function App() {
             duration: 0.7,
             stagger: 0.04,
           },
-          '-=0.4',
+          "-=0.4",
         )
         .from(
-          '.hero-headline-reveal',
+          ".hero-headline-reveal",
           {
             yPercent: 118,
             skewY: 5,
@@ -156,10 +194,10 @@ export default function App() {
             duration: 0.85,
             stagger: 0.08,
           },
-          '-=0.52',
+          "-=0.52",
         )
         .from(
-          '.hero-within-reveal',
+          ".hero-within-reveal",
           {
             yPercent: 120,
             rotate: 4,
@@ -167,10 +205,10 @@ export default function App() {
             duration: 0.72,
             stagger: 0.035,
           },
-          '-=0.58',
+          "-=0.58",
         )
         .from(
-          '.hero-caffeine-reveal',
+          ".hero-caffeine-reveal",
           {
             yPercent: 130,
             scale: 0.88,
@@ -178,28 +216,28 @@ export default function App() {
             opacity: 0,
             duration: 0.78,
             stagger: 0.04,
-            ease: 'back.out(1.4)',
+            ease: "back.out(1.4)",
           },
-          '-=0.52',
+          "-=0.52",
         )
         .from(
-          '.hero-copy-reveal',
+          ".hero-copy-reveal",
           {
             yPercent: 120,
             opacity: 0,
             duration: 0.6,
             stagger: 0.025,
           },
-          '-=0.68',
+          "-=0.68",
         )
         .from(
-          '.hero-cue-reveal',
+          ".hero-cue-reveal",
           {
             yPercent: 120,
             opacity: 0,
             duration: 0.55,
           },
-          '-=0.3',
+          "-=0.3",
         );
 
       if (heroRef.current && canvasRef.current) {
@@ -265,6 +303,7 @@ export default function App() {
       scrollToSection(heroRef);
       showToast("MONSTER ENERGY — HOME");
     } else if (item === "PRODUCT") {
+      setMountShowcase(true);
       scrollToSection(showcaseRef);
       showToast("EXPLORING 3D DROP");
     } else if (item === "UNLEASHED") {
@@ -311,7 +350,9 @@ export default function App() {
           <MonsterClawLogoSVG />
           <div className="flex flex-col leading-none">
             <span className="font-display text-lg sm:text-xl tracking-wider text-white drop-shadow">
-              <RevealLine innerClassName="hero-brand-reveal">MONSTER</RevealLine>
+              <RevealLine innerClassName="hero-brand-reveal">
+                MONSTER
+              </RevealLine>
             </span>
             <span className="font-nav text-[10px] sm:text-[11px] tracking-[0.38em] text-lime-300/90 font-bold mt-0.5">
               <RevealLine innerClassName="hero-brand-reveal">ENERGY</RevealLine>
@@ -478,13 +519,17 @@ export default function App() {
       {/* FEATHERED SCROLL TRANSITION BRIDGE */}
       <div className="section-bridge" />
 
-      {/* SECTION 2: FULL-BLEED SCROLL-DRIVEN 3D CAN SHOWCASE */}
+      {/* SECTION 2: FULL-BLEED SCROLL-DRIVEN 3D CAN SHOWCASE (lazy-mounted after hero is ready) */}
       <section
         id="showcase-section"
         ref={showcaseRef}
-        className="relative z-10 w-full bg-[#040603]"
+        className="relative z-10 w-full min-h-[700vh] bg-[#040603]"
       >
-        <CanShowcase onShopOpen={handleShopOpen} />
+        {mountShowcase && (
+          <Suspense fallback={<div className="can-showcase" />}>
+            <CanShowcase onShopOpen={handleShopOpen} />
+          </Suspense>
+        )}
       </section>
 
       {/* Interactive Shop Now Preview Modal */}

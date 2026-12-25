@@ -317,7 +317,9 @@ export default function CanShowcase({ onShopOpen }) {
       isLooping = active;
       renderer.setAnimationLoop(active ? renderLoop : null);
     };
-    setLoopActive(true);
+    if (!("IntersectionObserver" in window)) {
+      setLoopActive(true);
+    }
 
     const ctx = gsap.context(() => {
       // times are seconds, scrubbed smoothly with scroll across 700vh
@@ -508,6 +510,7 @@ export default function CanShowcase({ onShopOpen }) {
 
       tl.to({}, { duration: Math.max(7.3 - tl.duration(), 0.01) });
     }, rootEl);
+    ScrollTrigger.refresh();
 
     // Pause render loop completely when off-screen & preload heavy GLBs as user approaches
     let viewObserver = null;

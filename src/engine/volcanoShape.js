@@ -22,7 +22,7 @@ function noise(x, y) {
 function ridged(x, y) {
   let s = 0;
   let a = 0.5;
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 4; i++) {
     const n = 1 - Math.abs(noise(x, y) * 2 - 1);
     s += n * n * a;
     const nx = x * 1.62 - y * 1.21 + 7.1;
@@ -49,9 +49,9 @@ const CRATER_FLOOR = 1.6; // height at the crater centre
 const HEIGHT_SCALE = 1.3;  // makes every mountain taller by the same ratio
 
 function cone(x, z, r) {
-  const a = Math.atan2(z, x);
-  const cx = Math.cos(a);
-  const cz = Math.sin(a);
+  const invR = r > 1e-6 ? 1 / r : 0;
+  const cx = r > 1e-6 ? x * invR : 1;
+  const cz = r > 1e-6 ? z * invR : 0;
 
   // uneven, broken crater lip (sampled on a circle, so there is no seam)
   const lip = HEIGHT + (noise(cx * 2.2 + 5, cz * 2.2 + 5) - 0.5) * 0.5;
@@ -64,9 +64,11 @@ function cone(x, z, r) {
   const t = Math.min((r - RIM) / (BASE - RIM), 1);
   let h = lip * Math.pow(1 - t, 2.2);
 
-  // lava gullies running down the slopes
-  const gully = ridged(cx * 4.5 + r * 0.2, cz * 4.5 - r * 0.2) - 0.45;
-  h += gully * 0.4 * smoothstep(RIM, RIM + 0.7, r) * (1 - smoothstep(2.8, BASE, r));
+  // Skip ridged gully noise where smoothstep mask is 0 (flat ground beyond BASE)
+  if (r < BASE) {
+    const gully = ridged(cx * 4.5 + r * 0.2, cz * 4.5 - r * 0.2) - 0.45;
+    h += gully * 0.4 * smoothstep(RIM, RIM + 0.7, r) * (1 - smoothstep(2.8, BASE, r));
+  }
 
   return h;
 }

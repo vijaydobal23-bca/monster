@@ -4,8 +4,9 @@ import gsap from "gsap";
 import { heightAt } from "./volcanoShape";
 
 export class MonsterVolcanoEngine {
-  constructor(canvas) {
+  constructor(canvas, options = {}) {
     this.canvas = canvas;
+    this.onCanReady = options.onCanReady || null;
     this.disposed = false;
     this.rafId = null;
     this.clock = new THREE.Clock();
@@ -195,20 +196,30 @@ export class MonsterVolcanoEngine {
         for(int i=0;i<4;i++){ v+=a*noise(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.5; }
         return v;
       }
+      float fbm3(vec2 p){
+        float v=0., a=.5;
+        for(int i=0;i<3;i++){ v+=a*noise(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.5; }
+        return v;
+      }
 
       // one curling stream: origin, direction, width, spread, seed
       float stream(vec2 p, vec2 o, vec2 d, float w, float spread, float seed){
         d = normalize(d);
         vec2 r = p-o;
         float a = dot(r,d);
+        if(a < -0.05 || a > 1.15) return 0.0;
         float b = dot(r,vec2(-d.y,d.x));
-        b += (fbm(vec2(a*3.-t*.5, seed))-.5)*.45*(a+.15);   // big bends
-        vec2 q = vec2(b*7., a*3.5-t*.9) + seed;
-        vec2 k = vec2(fbm(q), fbm(q+vec2(5.2,1.3)));         // curls
-        float n = fbm(q + 2.8*k + vec2(0.,-t*.35));
         float wid = w + spread*max(a,0.);
+        float maxBound = wid*1.9 + 0.23*(a+.15);
+        if(abs(b) > maxBound) return 0.0;
+        b += (fbm3(vec2(a*3.-t*.5, seed))-.5)*.45*(a+.15);   // big bends
+        if(abs(b) > wid*1.9) return 0.0;
+        vec2 q = vec2(b*7., a*3.5-t*.9) + seed;
+        vec2 k = vec2(fbm3(q), fbm3(q+vec2(5.2,1.3)));       // curls
         float e = 1.-abs(b + (k.x-.5)*wid*1.6)/wid;
         e = clamp(e,0.,1.) * smoothstep(-.05,.1,a) * smoothstep(1.15,.35,a);
+        if(e <= 0.001) return 0.0;
+        float n = fbm(q + 2.8*k + vec2(0.,-t*.35));
         return clamp(e*2.2*smoothstep(.28,.72,n), 0., 1.);
       }
 
@@ -219,6 +230,7 @@ export class MonsterVolcanoEngine {
       void paint(inout vec3 col, vec2 p, vec2 o, vec2 d, float w, float sp, float seed,
                  vec3 a, vec3 b, vec3 c){
         float dn = stream(p,o,d,w,sp,seed);
+        if(dn <= 0.005) return;
         vec2 toLight = normalize(vec2(0.,-.05)-p)*.03;
         float lit = clamp((dn - stream(p+toLight,o,d,w,sp,seed))*1.8, 0., 1.);
         vec3 s = ramp(dn,a,b,c) + c*lit*.55;
@@ -382,7 +394,7 @@ export class MonsterVolcanoEngine {
   }
 
   _getSmokeTargetSize(cssW, cssH) {
-    const scale = Math.min(0.5, 960 / Math.max(cssW, 1), 540 / Math.max(cssH, 1));
+    const scale = Math.min(0.42, 640 / Math.max(cssW, 1), 360 / Math.max(cssH, 1));
     return {
       w: Math.max(Math.round(cssW * scale), 160),
       h: Math.max(Math.round(cssH * scale), 90),
@@ -390,12 +402,12 @@ export class MonsterVolcanoEngine {
   }
 
   /**
-   * Procedural PlaneGeometry(18, 11, 192, 128) displaced with heightAt(x, z)
+   * Procedural PlaneGeometry(18, 11, 144, 96) displaced with heightAt(x, z)
    * + GLSL rock & 5 flowing lava rivers shader (zero sparks).
    */
   _buildUserVolcano() {
-    const segX = 192;
-    const segZ = 128;
+    const segX = 144;
+    const segZ = 96;
 
     const geo = new THREE.PlaneGeometry(18, 11, segX, segZ);
     geo.rotateX(-Math.PI / 2);
@@ -447,9 +459,11 @@ export class MonsterVolcanoEngine {
           return s;
         }
         float river(float ang, float r, float start, float w, float len) {
+          if (r > len || r < 0.45) return 0.0;
           float path = start + (fbm(vec2(r * 1.7, start * 9.0)) - 0.5) * 1.1;
           float d = abs(atan(sin(ang - path), cos(ang - path))) * r;
           float width = w * (0.6 + r * 0.35) * (0.5 + noise(vec2(r * 5.0, start)));
+          if (d > width) return 0.0;
           return (1.0 - smoothstep(width * 0.25, width, d)) * (1.0 - smoothstep(len * 0.65, len, r));
         }
 
@@ -566,10 +580,12 @@ export class MonsterVolcanoEngine {
         pivot.add(model);
         this.canPivot = pivot;
         this.canGroup.add(pivot);
+        if (this.onCanReady) this.onCanReady();
       },
       undefined,
       (err) => {
         console.error("Failed to load monster.glb:", err);
+        if (this.onCanReady) this.onCanReady();
       },
     );
   }
