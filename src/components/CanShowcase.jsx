@@ -283,7 +283,6 @@ export default function CanShowcase({ onShopOpen }) {
 
     // Carved translucent glacier-ice pedestals with flat snow caps
     const { group: podiums, tops } = buildIcePodiumGroup();
-    podiums.position.y = -6;
     world.add(podiums);
 
     const canHalfH = TARGET_CAN_HEIGHT / 2;
@@ -291,17 +290,35 @@ export default function CanShowcase({ onShopOpen }) {
     const mangoLandY = tops.right + canHalfH * 0.92;
     const whiteLandY = tops.left + canHalfH * 0.85;
 
+    const getWorldScale = () =>
+      Math.min(1, Math.max(0.28, camera.aspect / 1.18));
+    const calcOffBottom = () => -Math.max(7, 4.8 / getWorldScale());
+    const calcOffTop = () => Math.max(6, 5.4 / getWorldScale());
+
+    let refreshTimer = null;
     const resize = () => {
-      const w = el.clientWidth;
+      const w = Math.max(el.clientWidth, 1);
       const h = Math.max(el.clientHeight, 1);
       renderer.setSize(w, h);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      world.scale.setScalar(Math.min(1, camera.aspect / 1.18));
+      world.scale.setScalar(getWorldScale());
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        if (!disposed) ScrollTrigger.refresh();
+      }, 160);
     };
     resize();
     window.addEventListener("resize", resize);
+    window.addEventListener("orientationchange", resize);
 
+    const offBottom = calcOffBottom();
+    const offTop = calcOffTop();
+    podiums.position.y = offBottom;
+    podiums.visible = false;
+    third.visible = false;
+
+    let timelineRef = null;
     let isLooping = false;
     const renderLoop = (ms) => {
       if (!calm) {
@@ -310,6 +327,23 @@ export default function CanShowcase({ onShopOpen }) {
           c.children[0].rotation.y = Math.sin(ms / 1100 + i) * 0.2;
         });
       }
+
+      // Strictly hide cans & pedestals whenever outside their active window
+      // so they never peek above/below on tall narrow mobile screens.
+      const tNow = timelineRef ? timelineRef.time() : 0;
+      const ws = getWorldScale();
+      podiums.visible =
+        tNow >= 3.65 &&
+        tNow <= 5.82 &&
+        (podiums.position.y + tops.middle) * ws > -3.35;
+      third.visible =
+        tNow >= 3.48 &&
+        tNow <= 5.82 &&
+        (third.position.y + canHalfH * 0.85) * ws > -3.35;
+      second.visible =
+        tNow <= 1.44 || (tNow >= 3.65 && tNow <= 5.82) || tNow >= 6.08;
+      hero.visible = (hero.position.y + canHalfH) * ws > -3.35;
+
       renderer.render(scene, camera);
     };
     const setLoopActive = (active) => {
@@ -331,6 +365,7 @@ export default function CanShowcase({ onShopOpen }) {
           scrub: 1,
         },
       });
+      timelineRef = tl;
       const keys = (target, start, frames) => {
         gsap.set(target, start);
         let prev = 0;
@@ -349,7 +384,7 @@ export default function CanShowcase({ onShopOpen }) {
         [3.8, { x: 0, y: heroLandY - 0.05, z: 0 }],
         [4.4, { x: 0, y: heroLandY, z: 0 }],
         [5.4, {}],
-        [5.8, { x: -1.4, y: -6, z: 0 }],
+        [5.8, { x: -1.4, y: offBottom + 0.5, z: 0 }],
         [6.05, { y: 1.1 }, 5.8],
         [6.6, { x: -0.45, y: 0.3, z: 1 }],
       ]);
@@ -368,11 +403,11 @@ export default function CanShowcase({ onShopOpen }) {
 
       // Second: Mango Loco (monster_energy_drink_mango_flavor.glb)
       keys(second.position, { x: 0.75, y: -1.05, z: 0 }, [
-        [1.4, { x: 1.4, y: 6 }, 0.75],
-        [3.6, { x: 2.6, y: -7, z: 0 }, 3.55],
+        [1.4, { x: 1.4, y: offTop }, 0.75],
+        [3.6, { x: 2.6, y: offBottom, z: 0 }, 3.55],
         [4.4, { y: mangoLandY, z: 0 }, 3.7],
         [5.4, {}],
-        [5.8, { x: 0.75, y: -7, z: 0 }],
+        [5.8, { x: 0.75, y: offBottom, z: 0 }],
         [6.7, { y: -1.05 }, 6.1],
       ]);
       keys(second.rotation, { z: -0.35, y: 0 }, [
@@ -382,15 +417,15 @@ export default function CanShowcase({ onShopOpen }) {
       gsap.set(second.scale, { x: 0.92, y: 0.92, z: 0.92 });
 
       // Third: White Monster Ultra (white_monster_3d_scan.glb)
-      keys(third.position, { x: -2.6, y: -7, z: 0 }, [
+      keys(third.position, { x: -2.6, y: offBottom, z: 0 }, [
         [4.3, { y: whiteLandY }, 3.5, "power2.out"],
-        [5.8, { y: -7 }, 5.4],
+        [5.8, { y: offBottom }, 5.4],
       ]);
       gsap.set(third.scale, { x: 0.85, y: 0.85, z: 0.85 });
 
-      keys(podiums.position, { y: -7 }, [
+      keys(podiums.position, { y: offBottom }, [
         [4.4, { y: 0 }, 3.7, "power2.out"],
-        [5.8, { y: -7 }, 5.4],
+        [5.8, { y: offBottom }, 5.4],
       ]);
       // Show the M symbol shower only while the 3 cans land & rest on the ice pedestals
       keys(".cs-m-rain", { autoAlpha: 0 }, [
@@ -544,7 +579,9 @@ export default function CanShowcase({ onShopOpen }) {
       if (viewObserver) viewObserver.disconnect();
       if (preloadObserver) preloadObserver.disconnect();
       ctx.revert();
+      if (refreshTimer) clearTimeout(refreshTimer);
       window.removeEventListener("resize", resize);
+      window.removeEventListener("orientationchange", resize);
       setLoopActive(false);
       scene.traverse((o) => {
         if (o.geometry) o.geometry.dispose();
