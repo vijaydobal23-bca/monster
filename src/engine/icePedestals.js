@@ -265,27 +265,7 @@ function createPedestal(height, seed, iceMat, snowMat) {
   snow.position.y = height;
   snow.receiveShadow = true;
 
-  // Deep glacier extension below y=0 (hidden below screen on desktop, keeps
-  // pedestals grounded to the bottom edge on narrow portrait phones/tablets).
-  const rootH = 6.0;
-  const rootGeo = new THREE.CylinderGeometry(0.9 * 1.22, 0.9 * 1.48, rootH, 32, 2);
-  const rootColors = new Float32Array(rootGeo.attributes.position.count * 3);
-  const rootTopCol = new THREE.Color(0x052a3b).convertSRGBToLinear();
-  const rootBotCol = new THREE.Color(0x031a26).convertSRGBToLinear();
-  const tmpC = new THREE.Color();
-  for (let i = 0; i < rootGeo.attributes.position.count; i++) {
-    const py = rootGeo.attributes.position.getY(i);
-    const t = Math.max(0, Math.min(1, (py + rootH / 2) / rootH));
-    tmpC.copy(rootBotCol).lerp(rootTopCol, t);
-    rootColors[i * 3] = tmpC.r;
-    rootColors[i * 3 + 1] = tmpC.g;
-    rootColors[i * 3 + 2] = tmpC.b;
-  }
-  rootGeo.setAttribute("color", new THREE.BufferAttribute(rootColors, 3));
-  const root = new THREE.Mesh(rootGeo, iceMat);
-  root.position.y = -rootH / 2 + 0.08;
-
-  group.add(ice, root, snow);
+  group.add(ice, snow);
   group.userData.topY = height + 0.05; // put the can's base here
   return group;
 }
