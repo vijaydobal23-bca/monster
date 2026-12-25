@@ -57,6 +57,8 @@ export class MonsterVolcanoEngine {
     this._buildUserVolcano();
     this._buildMonsterCan();
     this._bindEvents();
+    this.autoBoomId = null;
+    this._startAutoBoom();
     this._animate();
   }
 
@@ -601,21 +603,42 @@ export class MonsterVolcanoEngine {
     );
   }
 
+  _startAutoBoom() {
+    this._stopAutoBoom();
+    if (this.disposed || this.paused || this.reducedMotion) return;
+    this.autoBoomId = window.setInterval(() => {
+      if (this.disposed || this.paused || document.hidden) return;
+      this.triggerSurge();
+    }, 5000);
+  }
+
+  _stopAutoBoom() {
+    if (this.autoBoomId !== null) {
+      clearInterval(this.autoBoomId);
+      this.autoBoomId = null;
+    }
+  }
+
   setPaused(paused) {
     if (this.paused === paused) return;
     this.paused = paused;
     if (paused) {
+      this._stopAutoBoom();
       if (this.rafId) {
         cancelAnimationFrame(this.rafId);
         this.rafId = null;
       }
     } else if (!this.disposed) {
       this.clock.getDelta();
+      this._startAutoBoom();
       this._animate();
     }
   }
 
   triggerSurge(clientX, clientY) {
+    // Reset the 5s auto-boom timer on every boom so manual clicks don't double-fire
+    this._startAutoBoom();
+
     const rect = this.canvas.getBoundingClientRect();
     const nx =
       typeof clientX === "number"
@@ -779,6 +802,7 @@ export class MonsterVolcanoEngine {
 
   dispose() {
     this.disposed = true;
+    this._stopAutoBoom();
     if (this.rafId) cancelAnimationFrame(this.rafId);
     gsap.killTweensOf(this.surge);
     gsap.killTweensOf(this.shock);

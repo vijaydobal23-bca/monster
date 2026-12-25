@@ -38,13 +38,13 @@ function createBlackIceTextures() {
   bumpCanvas.height = size;
   const bCtx = bumpCanvas.getContext("2d");
 
-  // Vertical glacial base gradient: frost-aqua top -> teal mid -> deep arctic navy bottom
+  // Vertical obsidian base gradient: smoked charcoal top -> deep slate -> pitch black bottom
   const baseGrad = cCtx.createLinearGradient(0, 0, 0, size);
-  baseGrad.addColorStop(0.0, "#7decf4");
-  baseGrad.addColorStop(0.16, "#3cc5d4");
-  baseGrad.addColorStop(0.48, "#16809c");
-  baseGrad.addColorStop(0.8, "#0a4c66");
-  baseGrad.addColorStop(1.0, "#052a3b");
+  baseGrad.addColorStop(0.0, "#2c3238");
+  baseGrad.addColorStop(0.18, "#181d22");
+  baseGrad.addColorStop(0.5, "#0d1013");
+  baseGrad.addColorStop(0.82, "#07090b");
+  baseGrad.addColorStop(1.0, "#040507");
   cCtx.fillStyle = baseGrad;
   cCtx.fillRect(0, 0, size, size);
 
@@ -67,33 +67,33 @@ function createBlackIceTextures() {
     }
   };
 
-  // Deep dark navy-teal internal pockets (gives high-contrast Black Ice depth)
+  // Deep pitch-black internal pockets (gives rich obsidian depth)
   for (let i = 0; i < 65; i++) {
     const x = rand() * size;
     const y = rand() * size;
     const r = 34 + rand() * 88;
-    const alpha = 0.25 + rand() * 0.35;
+    const alpha = 0.35 + rand() * 0.4;
     drawBlob(
       cCtx,
       x,
       y,
       r,
-      `rgba(3, 35, 52, ${alpha.toFixed(2)})`,
-      "rgba(3, 35, 52, 0)",
+      `rgba(2, 3, 5, ${alpha.toFixed(2)})`,
+      "rgba(2, 3, 5, 0)",
     );
     drawBlob(rCtx, x, y, r * 0.8, "rgba(18, 18, 18, 0.35)", "rgba(18, 18, 18, 0)");
   }
 
-  // Luminous turquoise / cyan internal ice clouds
+  // Subtle smoked-graphite & gunmetal clouds
   for (let i = 0; i < 85; i++) {
     const x = rand() * size;
     const y = rand() * size * 0.92;
     const r = 22 + rand() * 76;
     const bright = rand() > 0.45;
     const col = bright
-      ? `rgba(110, 238, 248, ${(0.18 + rand() * 0.26).toFixed(2)})`
-      : `rgba(26, 174, 198, ${(0.22 + rand() * 0.28).toFixed(2)})`;
-    const zero = bright ? "rgba(110, 238, 248, 0)" : "rgba(26, 174, 198, 0)";
+      ? `rgba(74, 82, 92, ${(0.14 + rand() * 0.2).toFixed(2)})`
+      : `rgba(38, 43, 50, ${(0.18 + rand() * 0.24).toFixed(2)})`;
+    const zero = bright ? "rgba(74, 82, 92, 0)" : "rgba(38, 43, 50, 0)";
     drawBlob(cCtx, x, y, r, col, zero);
     drawBlob(
       rCtx,
@@ -105,13 +105,13 @@ function createBlackIceTextures() {
     );
   }
 
-  // Subtle frost wash hugging the top edge under the snow cap
-  const topFrost = cCtx.createLinearGradient(0, 0, 0, size * 0.28);
-  topFrost.addColorStop(0.0, "rgba(218, 252, 255, 0.68)");
-  topFrost.addColorStop(0.45, "rgba(130, 238, 248, 0.25)");
-  topFrost.addColorStop(1.0, "rgba(130, 238, 248, 0)");
+  // Subtle charcoal-silver frost wash hugging the top edge
+  const topFrost = cCtx.createLinearGradient(0, 0, 0, size * 0.26);
+  topFrost.addColorStop(0.0, "rgba(155, 166, 178, 0.26)");
+  topFrost.addColorStop(0.45, "rgba(78, 86, 96, 0.12)");
+  topFrost.addColorStop(1.0, "rgba(78, 86, 96, 0)");
   cCtx.fillStyle = topFrost;
-  cCtx.fillRect(0, 0, size, size * 0.28);
+  cCtx.fillRect(0, 0, size, size * 0.26);
 
   // Seamless jagged branching ice fracture veins
   const strokeSeamlessPath = (ctx, pts, style, width) => {
@@ -153,13 +153,13 @@ function createBlackIceTextures() {
     const steps = 6 + Math.floor(rand() * 8);
     const pts = makeCrack(sx, sy, angle, len, steps);
 
-    // Subtle dark edge under crack
+    // Subtle deep black edge under crack
     const darkPts = pts.map(([px, py]) => [px + 1.5, py + 2.0]);
-    strokeSeamlessPath(cCtx, darkPts, "rgba(4, 30, 44, 0.42)", 2.8);
-    // Soft aqua scatter halo
-    strokeSeamlessPath(cCtx, pts, "rgba(110, 240, 250, 0.34)", 6.5);
-    // Crisp white inner fracture core
-    strokeSeamlessPath(cCtx, pts, "rgba(232, 253, 255, 0.85)", 1.6 + rand() * 1.1);
+    strokeSeamlessPath(cCtx, darkPts, "rgba(0, 0, 0, 0.6)", 2.8);
+    // Faint cool-slate scatter halo
+    strokeSeamlessPath(cCtx, pts, "rgba(128, 140, 152, 0.2)", 5.5);
+    // Crisp smoky-silver inner fracture core
+    strokeSeamlessPath(cCtx, pts, "rgba(212, 222, 230, 0.56)", 1.3 + rand() * 0.9);
 
     // Frosted roughness & recessed bump groove along cracks
     strokeSeamlessPath(rCtx, pts, "rgba(155, 155, 155, 0.72)", 3.5);
@@ -175,19 +175,19 @@ function createBlackIceTextures() {
         len * 0.45,
         4,
       );
-      strokeSeamlessPath(cCtx, subPts, "rgba(140, 245, 255, 0.25)", 3.6);
-      strokeSeamlessPath(cCtx, subPts, "rgba(225, 252, 255, 0.65)", 1.0);
+      strokeSeamlessPath(cCtx, subPts, "rgba(120, 132, 144, 0.16)", 3.0);
+      strokeSeamlessPath(cCtx, subPts, "rgba(195, 206, 216, 0.42)", 0.9);
       strokeSeamlessPath(rCtx, subPts, "rgba(130, 130, 130, 0.55)", 2.0);
       strokeSeamlessPath(bCtx, subPts, "rgba(45, 45, 45, 0.65)", 1.4);
     }
   }
 
-  // Fine bright frost micro-specks
+  // Fine smoked-silver mineral micro-specks
   for (let i = 0; i < 420; i++) {
     const x = rand() * size;
     const y = rand() * size;
-    const r = 0.6 + rand() * 1.8;
-    cCtx.fillStyle = `rgba(225, 253, 255, ${(0.18 + rand() * 0.48).toFixed(2)})`;
+    const r = 0.6 + rand() * 1.6;
+    cCtx.fillStyle = `rgba(192, 202, 212, ${(0.12 + rand() * 0.28).toFixed(2)})`;
     cCtx.beginPath();
     cCtx.arc(x, y, r, 0, Math.PI * 2);
     cCtx.fill();
@@ -214,7 +214,7 @@ function createBlackIceTextures() {
 function carve(geo, yOffset, height, seed, addRidgeTint = false) {
   const p = geo.attributes.position;
   const colors = addRidgeTint ? new Float32Array(p.count * 3) : null;
-  const shadowTint = new THREE.Color(0x88b4c4).convertSRGBToLinear();
+  const shadowTint = new THREE.Color(0x5c646c).convertSRGBToLinear();
   const ridgeTint = new THREE.Color(0xffffff).convertSRGBToLinear();
   const tmpColor = new THREE.Color();
 
@@ -290,22 +290,23 @@ export function createIcePedestals({
     roughnessMap,
     bumpMap,
     bumpScale: 0.045,
-    emissive: 0x3ad6e6,
+    emissive: 0x1b2128,
     emissiveMap: map,
-    emissiveIntensity: 0.36,
-    roughness: 0.85, // modulated down to ~0.13 in glossy pockets via roughnessMap
-    metalness: 0.12,
+    emissiveIntensity: 0.22,
+    roughness: 0.82, // modulated down to ~0.12 in glossy obsidian pockets
+    metalness: 0.18,
     ior: 1.31,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.08,
+    clearcoatRoughness: 0.1,
     flatShading: true,
   });
 
   const snowMat = new THREE.MeshStandardMaterial({
-    color: 0xe6fbff,
-    emissive: 0x45cbe0,
-    emissiveIntensity: 0.1,
-    roughness: 0.85,
+    color: 0x1b2026,
+    emissive: 0x0b0e11,
+    emissiveIntensity: 0.08,
+    roughness: 0.72,
+    metalness: 0.15,
     flatShading: true,
   });
 
