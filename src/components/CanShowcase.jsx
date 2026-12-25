@@ -172,17 +172,17 @@ function buildStudioPodiums() {
     if (shadowR) addShadow(x, top, z, shadowR);
   };
 
-  // Staggered matte architectural block stands (matching reference photo composition)
-  addBlock(-2.45, -0.3, 2.5, 1.9, -0.9, 0.95); // Left block (White Monster)
-  addBlock(0.0, -0.85, 2.4, 1.85, -0.4, 0.95); // Center back tall block (Original Green hero)
-  addBlock(2.45, 0.15, 2.55, 1.95, -0.9, 1.0); // Right front block (Mango Loco)
+  // Compact staggered matte architectural block stands
+  addBlock(-2.45, -0.3, 1.75, 1.35, -1.1, 0.72); // Left block (White Monster)
+  addBlock(0.0, -0.85, 1.7, 1.35, -0.6, 0.72); // Center back tall block (Original Green hero)
+  addBlock(2.45, 0.15, 1.8, 1.4, -1.1, 0.76); // Right front block (Mango Loco)
 
-  // Signature front-center 2-tier stepped circular plinth (grounded past bottom edge)
-  const stepBottomTop = -1.9;
+  // Compact front-center 2-tier stepped circular plinth
+  const stepBottomTop = -2.25;
   const stepBottomH = stepBottomTop - floorY;
-  const stepTopH = 0.28;
+  const stepTopH = 0.18;
   const stepBottom = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.85, 1.88, stepBottomH, 64),
+    new THREE.CylinderGeometry(1.22, 1.24, stepBottomH, 64),
     stepMat
   );
   stepBottom.position.set(-0.12, floorY + stepBottomH / 2, 0.72);
@@ -191,7 +191,7 @@ function buildStudioPodiums() {
   group.add(stepBottom);
 
   const stepTop = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.22, 1.24, stepTopH, 64),
+    new THREE.CylinderGeometry(0.82, 0.84, stepTopH, 64),
     plasterMat
   );
   stepTop.position.set(-0.12, stepBottomTop + stepTopH / 2, 0.72);
@@ -347,8 +347,8 @@ export default function CanShowcase({ onShopOpen }) {
         [2.25, { x: -2.6, y: 0 }],
         [3, { x: -2.4, y: 0.1 }],
         [3.4, { x: -1.6, y: 0 }],
-        [3.8, { x: 0, y: 1.0, z: -0.85 }],
-        [4.4, { x: 0, y: 1.05, z: -0.85 }],
+        [3.8, { x: 0, y: 0.8, z: -0.85 }],
+        [4.4, { x: 0, y: 0.85, z: -0.85 }],
         [5.4, {}],
         [5.8, { x: -1.4, y: -6, z: 0 }],
         [6.05, { y: 1.1 }, 5.8],
@@ -371,7 +371,7 @@ export default function CanShowcase({ onShopOpen }) {
       keys(second.position, { x: 0.75, y: -1.05, z: 0 }, [
         [1.4, { x: 1.4, y: 6 }, 0.75],
         [3.6, { x: 2.45, y: -7, z: 0.15 }, 3.55],
-        [4.4, { y: 0.67, z: 0.15 }, 3.7],
+        [4.4, { y: 0.47, z: 0.15 }, 3.7],
         [5.4, {}],
         [5.8, { x: 0.75, y: -7, z: 0 }],
         [6.7, { y: -1.05 }, 6.1],
@@ -384,7 +384,7 @@ export default function CanShowcase({ onShopOpen }) {
 
       // Third: White Monster Ultra (white_monster_3d_scan.glb)
       keys(third.position, { x: -2.45, y: -7, z: -0.3 }, [
-        [4.3, { y: 0.55 }, 3.5, "power2.out"],
+        [4.3, { y: 0.35 }, 3.5, "power2.out"],
         [5.8, { y: -7 }, 5.4],
       ]);
       gsap.set(third.scale, { x: 0.85, y: 0.85, z: 0.85 });
