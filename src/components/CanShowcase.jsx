@@ -297,7 +297,7 @@ export default function CanShowcase({ onShopOpen }) {
       renderer.setSize(w, h);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      world.scale.setScalar(Math.min(1, camera.aspect / 1.5));
+      world.scale.setScalar(Math.min(1, camera.aspect / 1.18));
     };
     resize();
     window.addEventListener("resize", resize);

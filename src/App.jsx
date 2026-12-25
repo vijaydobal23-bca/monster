@@ -1,14 +1,14 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import Lenis from 'lenis';
-import 'lenis/dist/lenis.css';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { MonsterVolcanoEngine } from './engine/MonsterVolcanoEngine';
-import { MonsterClawLogoSVG, SocialIconSVG } from './components/Icons';
-import { ShopModal } from './components/ShopModal';
-import { RevealChars, RevealLine, RevealWords } from './components/RevealText';
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import Lenis from "lenis";
+import "lenis/dist/lenis.css";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { MonsterVolcanoEngine } from "./engine/MonsterVolcanoEngine";
+import { MonsterClawLogoSVG, SocialIconSVG } from "./components/Icons";
+import { ShopModal } from "./components/ShopModal";
+import { RevealChars, RevealLine, RevealWords } from "./components/RevealText";
 
-const CanShowcase = lazy(() => import('./components/CanShowcase'));
+const CanShowcase = lazy(() => import("./components/CanShowcase"));
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -30,6 +30,7 @@ export default function App() {
   const [toast, setToast] = useState("");
   const [shopOpen, setShopOpen] = useState(false);
   const [mountShowcase, setMountShowcase] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   function showToast(msg) {
     setToast(msg);
@@ -299,6 +300,7 @@ export default function App() {
 
   function handleNavClick(item) {
     setActiveNav(item);
+    setMenuOpen(false);
     if (item === "HOME") {
       scrollToSection(heroRef);
       showToast("MONSTER ENERGY — HOME");
@@ -341,20 +343,20 @@ export default function App() {
       className="relative w-full min-h-screen bg-[#040603] overflow-x-clip"
     >
       {/* FIXED TOP NAVIGATION BAR */}
-      <header className="fixed top-0 left-0 right-0 z-30 w-full flex items-center justify-between gap-3 p-4 sm:p-6 md:px-8 md:py-6 pointer-events-none">
+      <header className="fixed top-0 left-0 right-0 z-30 w-full flex items-center justify-between gap-2 sm:gap-3 p-3 sm:p-6 md:px-8 md:py-6 safe-header pointer-events-none">
         {/* Top-Left: Monster Energy 3-Claw SVG + Wordmark */}
         <div
-          className="flex items-center gap-2.5 cursor-pointer pointer-events-auto"
+          className="flex items-center gap-2 sm:gap-2.5 cursor-pointer pointer-events-auto shrink-0"
           onClick={() => handleNavClick("HOME")}
         >
           <MonsterClawLogoSVG />
           <div className="flex flex-col leading-none">
-            <span className="font-display text-lg sm:text-xl tracking-wider text-white drop-shadow">
+            <span className="font-display text-base sm:text-xl tracking-wider text-white drop-shadow">
               <RevealLine innerClassName="hero-brand-reveal">
                 MONSTER
               </RevealLine>
             </span>
-            <span className="font-nav text-[10px] sm:text-[11px] tracking-[0.38em] text-lime-300/90 font-bold mt-0.5">
+            <span className="font-nav text-[9px] sm:text-[11px] tracking-[0.34em] sm:tracking-[0.38em] text-lime-300/90 font-bold mt-0.5">
               <RevealLine innerClassName="hero-brand-reveal">ENERGY</RevealLine>
             </span>
           </div>
@@ -379,36 +381,92 @@ export default function App() {
           })}
         </nav>
 
-        {/* Top-Right: Acid-Lime-Yellow SHOP NOW Pill Button */}
-        <button
-          type="button"
-          onClick={handleShopOpen}
-          className="shop-btn flex items-center gap-2.5 pl-4 pr-1.5 py-1.5 rounded-full text-black font-nav font-bold text-xs tracking-widest uppercase cursor-pointer pointer-events-auto"
-        >
-          <RevealLine innerClassName="hero-nav-reveal">SHOP NOW</RevealLine>
-          <span className="w-7 h-7 rounded-full bg-white flex items-center justify-center shadow-sm">
+        {/* Top-Right: Shop Now Pill + Mobile/Tablet Menu Toggle */}
+        <div className="flex items-center gap-2 pointer-events-auto shrink-0">
+          <button
+            type="button"
+            onClick={handleShopOpen}
+            className="shop-btn flex items-center gap-2 sm:gap-2.5 pl-3 sm:pl-4 pr-1 sm:pr-1.5 py-1 sm:py-1.5 rounded-full text-black font-nav font-bold text-[11px] sm:text-xs tracking-wider sm:tracking-widest uppercase cursor-pointer"
+          >
+            <RevealLine innerClassName="hero-nav-reveal">SHOP NOW</RevealLine>
+            <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white flex items-center justify-center shadow-sm">
+              <svg
+                width={12}
+                height={12}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#0a0d08"
+                strokeWidth={2.8}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <line x1={7} y1={17} x2={17} y2={7} />
+                <polyline points="7 7 17 7 17 17" />
+              </svg>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((prev) => !prev)}
+            className="lg:hidden social-btn w-9 h-9 rounded-full flex items-center justify-center text-white cursor-pointer"
+          >
             <svg
-              width={13}
-              height={13}
+              width={16}
+              height={16}
               viewBox="0 0 24 24"
               fill="none"
-              stroke="#0a0d08"
-              strokeWidth={2.8}
+              stroke="currentColor"
+              strokeWidth={2.4}
               strokeLinecap="round"
-              strokeLinejoin="round"
             >
-              <line x1={7} y1={17} x2={17} y2={7} />
-              <polyline points="7 7 17 7 17 17" />
+              {menuOpen ? (
+                <>
+                  <line x1={6} y1={6} x2={18} y2={18} />
+                  <line x1={18} y1={6} x2={6} y2={18} />
+                </>
+              ) : (
+                <>
+                  <line x1={4} y1={7} x2={20} y2={7} />
+                  <line x1={4} y1={12} x2={20} y2={12} />
+                  <line x1={4} y1={17} x2={20} y2={17} />
+                </>
+              )}
             </svg>
-          </span>
-        </button>
+          </button>
+        </div>
+
+        {/* Mobile / Tablet Frosted Dropdown Menu */}
+        {menuOpen && (
+          <nav className="lg:hidden absolute top-full right-3 sm:right-6 mt-2 min-w-[190px] rounded-2xl p-3 flex flex-col gap-1 nav-capsule pointer-events-auto">
+            {NAV_ITEMS.map((item) => {
+              const isActive = activeNav === item;
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => handleNavClick(item)}
+                  className={`text-left px-3.5 py-2.5 rounded-xl font-nav text-xs font-bold tracking-[0.16em] uppercase transition-colors ${
+                    isActive
+                      ? "text-lime-300 bg-white/10"
+                      : "text-white/85 hover:text-lime-300 hover:bg-white/5"
+                  }`}
+                >
+                  {item}
+                </button>
+              );
+            })}
+          </nav>
+        )}
       </header>
 
       {/* SECTION 1: HERO VOLCANO & 3D MONSTER CAN */}
       <section
         id="hero-section"
         ref={heroRef}
-        className="relative w-full h-screen min-h-[600px] overflow-hidden"
+        className="relative w-full hero-viewport overflow-hidden"
       >
         {/* Full-Screen 3D WebGL Canvas or CSS Fallback */}
         {webglFailed ? (
@@ -421,14 +479,14 @@ export default function App() {
           />
         )}
 
-        {/* Clean Reference UI Overlay (Bottom-Right COMPLETELY EMPTY) */}
+        {/* Clean Reference UI Overlay (Bottom-Right COMPLETELY EMPTY on desktop) */}
         <div
           ref={heroOverlayRef}
-          className="relative z-10 w-full h-full flex flex-col justify-between p-4 pt-24 sm:p-6 sm:pt-28 md:p-8 md:pt-28 pointer-events-none"
+          className="relative z-10 w-full h-full flex flex-col justify-between p-4 pt-20 sm:p-6 sm:pt-28 md:p-8 md:pt-28 safe-hero-pad pointer-events-none"
         >
           {/* MIDDLE ROW: Left Social Stack & Upper-Right Tactical Copy */}
-          <div className="w-full flex items-start justify-between my-auto pt-4 sm:pt-0">
-            <aside className="flex flex-col gap-3 pointer-events-auto">
+          <div className="w-full flex items-start justify-between my-auto pt-2 sm:pt-0 gap-3">
+            <aside className="flex flex-col gap-2.5 sm:gap-3 pointer-events-auto shrink-0">
               {SOCIALS.map((name) => (
                 <button
                   key={name}
@@ -437,15 +495,15 @@ export default function App() {
                   onClick={() =>
                     showToast(`MONSTER ENERGY ON ${name.toUpperCase()}`)
                   }
-                  className="social-btn w-10 h-10 rounded-full flex items-center justify-center text-white/90 cursor-pointer"
+                  className="social-btn w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-white/90 cursor-pointer"
                 >
                   <SocialIconSVG name={name} />
                 </button>
               ))}
             </aside>
 
-            <div className="max-w-[220px] sm:max-w-[295px] md:max-w-[335px] text-right pr-1 sm:pr-2">
-              <p className="font-grit text-[11px] sm:text-xs md:text-sm leading-relaxed text-white/95 tracking-wide drop-shadow-[0_2px_12px_rgba(0,0,0,0.92)]">
+            <div className="max-w-[185px] sm:max-w-[295px] md:max-w-[335px] text-right pr-0.5 sm:pr-2">
+              <p className="font-grit text-[10px] sm:text-xs md:text-sm leading-relaxed text-white/95 tracking-wide drop-shadow-[0_2px_12px_rgba(0,0,0,0.92)]">
                 <RevealWords
                   text="TEAR INTO A CAN OF THE MEANEST ENERGY DRINK ON THE PLANET, MONSTER ENERGY X CALL OF DUTY BLACK OPS 7"
                   innerClassName="hero-copy-reveal"
@@ -456,30 +514,30 @@ export default function App() {
 
           {/* BOTTOM ROW: Bottom-Left Campaign Headline + Center Scroll Cue */}
           <footer className="relative w-full flex items-end justify-between pb-1 sm:pb-2">
-            <div className="flex flex-col items-start max-w-xl">
-              <span className="font-grit text-xs sm:text-sm md:text-base tracking-widest glow-lime mb-1">
+            <div className="flex flex-col items-start max-w-xl pr-8 md:pr-0">
+              <span className="font-grit text-[11px] sm:text-sm md:text-base tracking-widest glow-lime mb-1">
                 <RevealWords
                   text="CALL OF DUTY BLACK OPS 7"
                   innerClassName="hero-eyebrow-reveal"
                   maskClassName="reveal-mask-display"
                 />
               </span>
-              <h1 className="font-display text-4xl sm:text-6xl md:text-7xl leading-[0.92] text-white uppercase headline-shadow">
+              <h1 className="font-display text-[clamp(2.1rem,9.5vw,4.5rem)] leading-[0.92] text-white uppercase headline-shadow">
                 <RevealWords
                   text="AWAKEN THE MONSTER"
                   innerClassName="hero-headline-reveal"
                   maskClassName="reveal-mask-display"
                 />
               </h1>
-              <div className="flex flex-wrap items-baseline gap-2.5 sm:gap-3.5 mt-1">
-                <span className="font-display text-3xl sm:text-5xl md:text-6xl leading-none text-white uppercase headline-shadow">
+              <div className="flex flex-wrap items-baseline gap-2 sm:gap-3.5 mt-1">
+                <span className="font-display text-[clamp(1.75rem,8vw,3.75rem)] leading-none text-white uppercase headline-shadow">
                   <RevealChars
                     text="WITHIN"
                     innerClassName="hero-within-reveal"
                     maskClassName="reveal-mask-display"
                   />
                 </span>
-                <span className="font-grit text-3xl sm:text-5xl md:text-6xl leading-none glow-lime uppercase">
+                <span className="font-grit text-[clamp(1.7rem,7.8vw,3.75rem)] leading-none glow-lime uppercase">
                   <RevealChars
                     text="CAFFEINE"
                     innerClassName="hero-caffeine-reveal"
@@ -493,9 +551,9 @@ export default function App() {
               type="button"
               onClick={() => scrollToSection(showcaseRef)}
               aria-label="Scroll to 3D can showcase"
-              className="hidden md:flex flex-col items-center gap-1.5 absolute left-1/2 -translate-x-1/2 bottom-2 text-white/75 hover:text-lime-300 transition-colors pointer-events-auto cursor-pointer"
+              className="flex flex-col items-center gap-1 sm:gap-1.5 absolute right-0 md:right-auto md:left-1/2 md:-translate-x-1/2 bottom-1 sm:bottom-2 text-white/75 hover:text-lime-300 transition-colors pointer-events-auto cursor-pointer"
             >
-              <span className="font-nav text-[10px] font-bold tracking-[0.28em] uppercase">
+              <span className="hidden sm:inline font-nav text-[10px] font-bold tracking-[0.28em] uppercase">
                 <RevealLine innerClassName="hero-cue-reveal">Scroll</RevealLine>
               </span>
               <svg

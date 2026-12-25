@@ -39,7 +39,8 @@ export class MonsterVolcanoEngine {
     this.scene.fog = new THREE.FogExp2("#060904", 0.036);
 
     this.camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
-    this.camera.position.set(0.0, 2.75, 10.6);
+    this.baseCameraZ = this._computeCameraZ(w / h);
+    this.camera.position.set(0.0, 2.75, this.baseCameraZ);
 
     this.smokeTime = 0.0;
     this.canSpinAngle = Math.PI;
@@ -393,8 +394,18 @@ export class MonsterVolcanoEngine {
     this.scene.add(mesh);
   }
 
+  _computeCameraZ(aspect) {
+    // Keep desktop/landscape identical at 10.6; pull back smoothly on portrait screens
+    if (aspect >= 1.25) return 10.6;
+    return Math.min(16.2, 10.6 + (1.25 - aspect) * 6.8);
+  }
+
   _getSmokeTargetSize(cssW, cssH) {
-    const scale = Math.min(0.42, 640 / Math.max(cssW, 1), 360 / Math.max(cssH, 1));
+    const scale = Math.min(
+      0.42,
+      640 / Math.max(cssW, 1),
+      360 / Math.max(cssH, 1),
+    );
     return {
       w: Math.max(Math.round(cssW * scale), 160),
       h: Math.max(Math.round(cssH * scale), 90),
@@ -663,7 +674,10 @@ export class MonsterVolcanoEngine {
       if (this.disposed) return;
       const w = Math.max(this.canvas.clientWidth || window.innerWidth, 1);
       const h = Math.max(this.canvas.clientHeight || window.innerHeight, 1);
-      this.camera.aspect = w / h;
+      const aspect = w / h;
+      this.camera.aspect = aspect;
+      this.baseCameraZ = this._computeCameraZ(aspect);
+      this.camera.position.z = this.baseCameraZ;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h, false);
       const smokeSize = this._getSmokeTargetSize(w, h);

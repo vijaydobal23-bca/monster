@@ -38,7 +38,7 @@ export function ShopModal({ onClose, onAddToCart }) {
       onClick={onClose}
     >
       <div
-        className="shop-modal w-full max-w-md rounded-2xl p-6 text-white"
+        className="shop-modal w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl p-5 sm:p-6 text-white"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-4">

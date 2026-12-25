@@ -236,11 +236,18 @@ body,
   background: #040603;
 }
 
+.hero-viewport {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 520px;
+}
+
 .cs-stage {
   position: sticky;
   top: 0;
   width: 100%;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   background:
     radial-gradient(circle at 20% 45%, rgba(124, 255, 0, 0.14) 0%, rgba(0, 0, 0, 0) 48%),
@@ -326,6 +333,8 @@ body,
   position: absolute;
   width: 1.8cqw;
   height: 0.7cqw;
+  min-width: 10px;
+  min-height: 4px;
   border-radius: 50%;
   transform: rotate(-35deg);
   opacity: 0.85;
@@ -375,4 +384,130 @@ body,
   font-size: 1.5cqw;
   pointer-events: auto;
   cursor: pointer;
+}
+
+/* ============================================================================
+   RESPONSIVE ADJUSTMENTS (Phones, Portrait Tablets, Short Landscape, Ultrawide)
+   Desktop (>= 1024px standard heights) stays 100% unchanged.
+   ============================================================================ */
+.safe-header {
+  padding-top: max(1rem, env(safe-area-inset-top));
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+.safe-hero-pad {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+@media (max-width: 1023px) {
+  .cs-big {
+    font-size: clamp(2.8rem, 13.5cqw, 10rem);
+    top: 34cqh;
+  }
+
+  .cs-headline {
+    font-size: clamp(1.9rem, 7.2cqw, 5.2rem);
+    top: 15cqh;
+  }
+
+  .cs-copy {
+    font-size: clamp(0.9rem, 2.3vw, 1.25rem);
+    max-width: 44cqw;
+    bottom: 9cqh;
+  }
+
+  .cs-cta {
+    font-size: clamp(0.82rem, 1.9vw, 1.1rem);
+    padding: 0.8rem 1.8rem;
+    bottom: 9cqh;
+  }
+}
+
+@media (max-width: 639px) {
+  .cs-big {
+    font-size: clamp(2.35rem, 12.6cqw, 4.2rem);
+    left: 4cqw;
+    top: 38cqh;
+  }
+
+  .cs-headline {
+    font-size: clamp(1.65rem, 8.2cqw, 2.8rem);
+    top: 16cqh;
+  }
+
+  .cs-photo {
+    width: clamp(118px, 38cqw, 190px);
+    right: 4cqw;
+    top: 46cqh;
+  }
+
+  .cs-copy {
+    left: 5cqw;
+    right: 5cqw;
+    max-width: none;
+    bottom: max(5.2rem, 14cqh);
+    font-size: clamp(0.82rem, 3.6vw, 1.02rem);
+    text-align: center;
+    line-height: 1.4;
+  }
+
+  .cs-cta {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    bottom: max(1.6rem, env(safe-area-inset-bottom));
+    padding: 0.72rem 1.85rem;
+    font-size: 0.84rem;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+
+  .cs-cta:hover {
+    transform: translateX(-50%) translateY(-1px) scale(1.03);
+  }
+
+  .cs-cta:active {
+    transform: translateX(-50%) scale(0.97);
+  }
+}
+
+@media (max-height: 520px) {
+  .hero-viewport {
+    min-height: 360px;
+  }
+
+  .safe-hero-pad {
+    padding-top: 4.5rem !important;
+  }
+
+  .cs-headline {
+    font-size: 6.2cqw;
+    top: 10cqh;
+  }
+
+  .cs-copy {
+    bottom: 6cqh;
+    font-size: 0.82rem;
+  }
+
+  .cs-cta {
+    bottom: 6cqh;
+    padding: 0.55rem 1.4rem;
+    font-size: 0.78rem;
+  }
+}
+
+@media (min-width: 1920px) {
+  .cs-copy {
+    max-width: 24cqw;
+    font-size: clamp(1.3rem, 1.35cqw, 2.1rem);
+  }
+
+  .cs-cta {
+    font-size: clamp(1.1rem, 1.25cqw, 1.9rem);
+    padding: 1.1cqw 2.7cqw;
+  }
 }
