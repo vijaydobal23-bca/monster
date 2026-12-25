@@ -511,3 +511,472 @@ body,
     padding: 1.1cqw 2.7cqw;
   }
 }
+
+/* ============================================================================
+   PAGE 3 (MANIFESTO) & PAGE 4 (DROP FINALE) — TEXT ANIMATION PAGES
+   ============================================================================ */
+.tp-manifesto {
+  height: 250vh;
+}
+
+.tp-sticky-stage {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tp-grid-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(166, 255, 26, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(166, 255, 26, 0.045) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(circle at center, black 35%, transparent 82%);
+  -webkit-mask-image: radial-gradient(circle at center, black 35%, transparent 82%);
+}
+
+.tp-glow {
+  position: absolute;
+  width: 48vw;
+  height: 48vw;
+  max-width: 680px;
+  max-height: 680px;
+  border-radius: 999px;
+  filter: blur(110px);
+  pointer-events: none;
+  opacity: 0.22;
+}
+
+.tp-glow-left {
+  left: -14vw;
+  top: 12vh;
+  background: #8dff1a;
+}
+
+.tp-glow-right {
+  right: -14vw;
+  bottom: 6vh;
+  background: #ff7b14;
+}
+
+.mp-ribbon-wrap {
+  position: absolute;
+  left: -6%;
+  width: 112%;
+  overflow: hidden;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.mp-ribbon-wrap-top {
+  top: 12%;
+  transform: rotate(-1.6deg);
+}
+
+.mp-ribbon-wrap-bot {
+  bottom: 10%;
+  transform: rotate(1.4deg);
+}
+
+.mp-ribbon {
+  display: inline-flex;
+  font-family: "Anton", sans-serif;
+  font-size: clamp(2.4rem, 7vw, 6.4rem);
+  letter-spacing: 0.04em;
+  line-height: 1;
+  will-change: transform;
+}
+
+.mp-ribbon-top {
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(166, 255, 26, 0.2);
+}
+
+.mp-ribbon-bot {
+  color: rgba(255, 130, 20, 0.11);
+}
+
+.tp-inner {
+  position: relative;
+  z-index: 2;
+  width: min(1180px, 92%);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1.4rem, 3.2vh, 2.6rem);
+  padding: clamp(4.2rem, 8vh, 6rem) 0 clamp(1.5rem, 3vh, 2.5rem);
+}
+
+.mp-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1.2rem;
+}
+
+.mp-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: #a6ff1a;
+  border: 1px solid rgba(166, 255, 26, 0.38);
+  background: rgba(12, 20, 8, 0.65);
+}
+
+.mp-sub {
+  font-size: clamp(0.75rem, 1.4vw, 0.95rem);
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.mp-manifesto-text {
+  font-size: clamp(1.9rem, 5.4vw, 4.9rem);
+  line-height: 1.08;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.mp-word {
+  display: inline-block;
+  margin-right: 0.22em;
+  color: #ffffff;
+  will-change: transform, opacity;
+}
+
+.mp-word-accent {
+  color: #a6ff1a;
+  text-shadow: 0 0 24px rgba(152, 255, 20, 0.42);
+  font-size: 0.92em;
+}
+
+.mp-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(0.65rem, 1.8vw, 1.4rem);
+}
+
+.mp-stat-card {
+  padding: clamp(0.9rem, 2vw, 1.5rem);
+  border-radius: 1rem;
+  background: rgba(12, 18, 10, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.mp-stat-num {
+  font-size: clamp(1.6rem, 3.8vw, 3.1rem);
+  line-height: 1;
+  color: #ffffff;
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+}
+
+.mp-stat-suffix {
+  font-size: 0.52em;
+  color: #a6ff1a;
+  letter-spacing: 0.06em;
+}
+
+.mp-stat-label {
+  font-size: clamp(0.62rem, 1vw, 0.78rem);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.mp-progress-track {
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.mp-progress-fill {
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #a6ff1a 0%, #ff9b1a 100%);
+  box-shadow: 0 0 12px rgba(166, 255, 26, 0.7);
+}
+
+/* PAGE 4 — DROP FINALE */
+.tp-drop {
+  background:
+    radial-gradient(circle at 80% 20%, rgba(166, 255, 26, 0.11) 0%, transparent 45%),
+    radial-gradient(circle at 18% 72%, rgba(255, 115, 16, 0.11) 0%, transparent 48%),
+    #040603;
+}
+
+.df-divider {
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #a6ff1a, #ff8c14, transparent);
+  opacity: 0.65;
+}
+
+.df-container {
+  width: min(1240px, 92%);
+  margin: 0 auto;
+  padding: clamp(4.5rem, 10vh, 7.5rem) 0 clamp(2rem, 4vh, 3rem);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2.5rem, 6vh, 4.5rem);
+}
+
+.df-headlines {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.15rem, 0.8vh, 0.6rem);
+  overflow: hidden;
+  padding: 0.2rem 0;
+}
+
+.df-lane {
+  font-size: clamp(2.1rem, 7.6vw, 6.8rem);
+  line-height: 1.04;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.df-lane-1 {
+  color: #ffffff;
+}
+
+.df-lane-lime {
+  color: #a6ff1a;
+  text-shadow: 0 0 28px rgba(152, 255, 20, 0.36);
+  font-size: clamp(1.85rem, 6.4vw, 5.6rem);
+  text-align: center;
+}
+
+.df-lane-outline {
+  color: transparent;
+  -webkit-text-stroke: clamp(1px, 0.16vw, 2.2px) rgba(255, 255, 255, 0.78);
+  text-align: right;
+}
+
+.df-flavor-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.df-flavor-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: clamp(1.1rem, 2.6vh, 1.9rem) clamp(0.6rem, 2vw, 1.4rem);
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    background-color 0.28s ease,
+    color 0.28s ease,
+    padding-left 0.28s ease;
+}
+
+.df-flavor-row.is-active,
+.df-flavor-row:hover {
+  background: var(--row-accent, #a6ff1a);
+  color: #060a03;
+  padding-left: clamp(1rem, 3vw, 2.1rem);
+}
+
+.df-flavor-left {
+  display: flex;
+  align-items: baseline;
+  gap: clamp(0.7rem, 2vw, 1.5rem);
+  min-width: 0;
+}
+
+.df-flavor-idx {
+  font-size: clamp(0.75rem, 1.2vw, 0.95rem);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  opacity: 0.65;
+}
+
+.df-flavor-name {
+  font-size: clamp(1.55rem, 4.2vw, 3.6rem);
+  line-height: 1;
+  letter-spacing: 0.025em;
+}
+
+.df-flavor-right {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.6rem, 1.6vw, 1.2rem);
+}
+
+.df-flavor-tag {
+  font-size: clamp(0.68rem, 1.05vw, 0.85rem);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  opacity: 0.78;
+}
+
+.df-flavor-arrow {
+  font-size: clamp(1.2rem, 2.2vw, 1.9rem);
+  transition: transform 0.28s ease;
+}
+
+.df-flavor-row.is-active .df-flavor-arrow,
+.df-flavor-row:hover .df-flavor-arrow {
+  transform: translateX(6px);
+}
+
+.df-finale-cta {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(0.9rem, 2vh, 1.4rem);
+  padding: clamp(2rem, 5vh, 3.5rem) clamp(1rem, 3vw, 2rem);
+  border-radius: 1.5rem;
+  border: 1px solid rgba(166, 255, 26, 0.25);
+  background: linear-gradient(
+    180deg,
+    rgba(14, 24, 10, 0.72) 0%,
+    rgba(6, 10, 4, 0.9) 100%
+  );
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.df-cta-title {
+  font-size: clamp(2rem, 6.2vw, 5.2rem);
+  line-height: 1.04;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.df-cta-sub {
+  max-width: 540px;
+  font-size: clamp(0.9rem, 1.4vw, 1.1rem);
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.df-cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.85rem;
+  margin-top: 0.4rem;
+}
+
+.df-shop-btn,
+.df-top-btn {
+  padding: 0.85rem 2rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  letter-spacing: 0.16em;
+  min-height: 46px;
+}
+
+.df-shop-btn {
+  color: #060a03;
+}
+
+.df-top-btn {
+  color: #ffffff;
+}
+
+.df-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+@media (max-width: 639px) {
+  .tp-manifesto {
+    height: 210vh;
+  }
+
+  .mp-stats {
+    grid-template-columns: 1fr;
+    gap: 0.55rem;
+  }
+
+  .mp-stat-card {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.72rem 1rem;
+  }
+
+  .mp-manifesto-text {
+    font-size: clamp(1.45rem, 6.2vw, 2.2rem);
+  }
+
+  .df-lane {
+    white-space: normal;
+  }
+
+  .df-lane-lime,
+  .df-lane-outline {
+    text-align: left;
+  }
+
+  .df-flavor-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+  }
+
+  .df-flavor-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .df-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (max-height: 520px) {
+  .tp-manifesto {
+    height: auto;
+  }
+
+  .tp-sticky-stage {
+    position: relative;
+    height: auto;
+    min-height: 100dvh;
+  }
+}

@@ -7,6 +7,7 @@ import { MonsterVolcanoEngine } from "./engine/MonsterVolcanoEngine";
 import { MonsterClawLogoSVG, SocialIconSVG } from "./components/Icons";
 import { ShopModal } from "./components/ShopModal";
 import { RevealChars, RevealLine, RevealWords } from "./components/RevealText";
+import { ManifestoPage, DropFinalePage } from "./components/TextExperiencePages";
 
 const CanShowcase = lazy(() => import("./components/CanShowcase"));
 
@@ -20,6 +21,8 @@ export default function App() {
   const heroRef = useRef(null);
   const heroOverlayRef = useRef(null);
   const showcaseRef = useRef(null);
+  const manifestoRef = useRef(null);
+  const dropRef = useRef(null);
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
   const lenisRef = useRef(null);
@@ -273,9 +276,30 @@ export default function App() {
         ScrollTrigger.create({
           trigger: showcaseRef.current,
           start: "top 50%",
-          end: "bottom 20%",
+          end: "bottom 50%",
           onEnter: () => setActiveNav("PRODUCT"),
+          onEnterBack: () => setActiveNav("PRODUCT"),
           onLeaveBack: () => setActiveNav("HOME"),
+        });
+      }
+
+      if (manifestoRef.current) {
+        ScrollTrigger.create({
+          trigger: manifestoRef.current,
+          start: "top 50%",
+          end: "bottom 50%",
+          onEnter: () => setActiveNav("PROMOTION"),
+          onEnterBack: () => setActiveNav("PROMOTION"),
+        });
+      }
+
+      if (dropRef.current) {
+        ScrollTrigger.create({
+          trigger: dropRef.current,
+          start: "top 50%",
+          end: "bottom bottom",
+          onEnter: () => setActiveNav("WHERE TO BUY"),
+          onEnterBack: () => setActiveNav("WHERE TO BUY"),
         });
       }
     }, pageRef);
@@ -308,6 +332,12 @@ export default function App() {
       setMountShowcase(true);
       scrollToSection(showcaseRef);
       showToast("EXPLORING 3D DROP");
+    } else if (item === "PROMOTION") {
+      scrollToSection(manifestoRef);
+      showToast("TACTICAL MANIFESTO");
+    } else if (item === "WHERE TO BUY") {
+      scrollToSection(dropRef);
+      showToast("DROP ZONE — FLAVOURS");
     } else if (item === "UNLEASHED") {
       scrollToSection(heroRef);
       if (engineRef.current) {
@@ -408,7 +438,9 @@ export default function App() {
 
           <button
             type="button"
-            aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-label={
+              menuOpen ? "Close navigation menu" : "Open navigation menu"
+            }
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((prev) => !prev)}
             className="lg:hidden social-btn w-9 h-9 rounded-full flex items-center justify-center text-white cursor-pointer"
@@ -589,6 +621,17 @@ export default function App() {
           </Suspense>
         )}
       </section>
+
+      {/* SECTION 3: KINETIC TEXT MANIFESTO & ANIMATED STATS */}
+      <ManifestoPage sectionRef={manifestoRef} />
+
+      {/* SECTION 4: KINETIC DROP FINALE & INTERACTIVE FLAVOR STRIPS */}
+      <DropFinalePage
+        sectionRef={dropRef}
+        onShopOpen={handleShopOpen}
+        onBackToTop={() => scrollToSection(heroRef)}
+        onToast={showToast}
+      />
 
       {/* Interactive Shop Now Preview Modal */}
       {shopOpen && (
