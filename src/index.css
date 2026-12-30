@@ -1281,7 +1281,45 @@ body.ml-loading {
 
 .ml-strip {
   grid-area: 1 / 1;
+  color: transparent;
+  -webkit-text-stroke: 2px var(--ml-flame);
   will-change: transform;
+}
+
+.ml-water {
+  grid-area: 1 / 1;
+  color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+  clip-path: polygon(0 100%, 100% 100%, 100% 100%, 0 100%);
+}
+
+.ml-water-back {
+  background-color: #2f7d0a;
+}
+
+.ml-water-front {
+  background-color: var(--ml-flame);
+  animation: ml-bubbles 2s linear infinite;
+  background-image:
+    radial-gradient(circle, #effbe3 0 3px, transparent 4px),
+    radial-gradient(circle, #d6ff8a 0 6px, transparent 7px);
+  background-size:
+    70px 90px,
+    130px 150px;
+}
+
+@keyframes ml-bubbles {
+  from {
+    background-position:
+      0 0,
+      40px 0;
+  }
+  to {
+    background-position:
+      0 -180px,
+      40px -150px;
+  }
 }
 
 .ml-count {

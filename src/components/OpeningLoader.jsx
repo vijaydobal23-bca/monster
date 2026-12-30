@@ -88,6 +88,28 @@ export default function OpeningLoader({ onRevealStart, onComplete }) {
       });
 
       const state = { p: 0 };
+
+      // Liquid fill: wavy clip-path whose level follows loading progress
+      const waters = loader.querySelectorAll(".ml-water");
+      const wave = (time) => {
+        const rest = 1 - state.p / 100; // 1 when empty, 0 when full
+        const amp = 7 * Math.min(1, rest * 2.5); // waves settle near the top
+        waters.forEach((w) => {
+          const back = w.classList.contains("ml-water-back");
+          const level = 88 - state.p * 0.8 - (back ? 3 * rest : 0);
+          const pts = [];
+          for (let x = 0; x <= 100; x += 2) {
+            const y =
+              level +
+              Math.sin(x / (back ? 6 : 8) + time * (back ? -4 : 5)) * amp;
+            pts.push(`${x}% ${y}%`);
+          }
+          w.style.clipPath = `polygon(${pts.join(",")},100% 100%,0% 100%)`;
+        });
+      };
+      gsap.ticker.add(wave);
+      loader._waveTick = wave;
+
       const render = () => {
         const rounded = Math.round(state.p);
         countRefs.current.forEach((c) => {
@@ -103,7 +125,8 @@ export default function OpeningLoader({ onRevealStart, onComplete }) {
 
       const creep = gsap.to(state, {
         p: 90,
-        duration: 2.6,
+        delay: 1.1,
+        duration: 3.4,
         ease: "power1.inOut",
         onUpdate: render,
       });
@@ -118,6 +141,7 @@ export default function OpeningLoader({ onRevealStart, onComplete }) {
         finishTl = gsap
           .timeline({
             onComplete() {
+              gsap.ticker.remove(wave);
               document.body.classList.remove("ml-loading");
               if (SHOW_ONCE) {
                 try {
@@ -192,7 +216,7 @@ export default function OpeningLoader({ onRevealStart, onComplete }) {
           );
       }
 
-      const minTime = new Promise((res) => setTimeout(res, 2000));
+      const minTime = new Promise((res) => setTimeout(res, 4600));
       const pageLoad = new Promise((res) => {
         if (document.readyState === "complete") {
           res();
@@ -208,6 +232,10 @@ export default function OpeningLoader({ onRevealStart, onComplete }) {
 
     return () => {
       active = false;
+      if (loader._waveTick) {
+        gsap.ticker.remove(loader._waveTick);
+        loader._waveTick = null;
+      }
       if (fallbackTimer !== null) clearTimeout(fallbackTimer);
       if (onLoadHandler) window.removeEventListener("load", onLoadHandler);
       if (finishTl) finishTl.kill();
@@ -248,7 +276,15 @@ export default function OpeningLoader({ onRevealStart, onComplete }) {
 
       <div className="ml-half ml-half-top">
         <div className="ml-scene">
-          <div className="ml-word">{renderStrips()}</div>
+          <div className="ml-word">
+            {renderStrips()}
+            <div className="ml-water ml-water-back" aria-hidden="true">
+              {BRAND}
+            </div>
+            <div className="ml-water ml-water-front" aria-hidden="true">
+              {BRAND}
+            </div>
+          </div>
           <div
             className="ml-count"
             ref={(el) => {
@@ -262,7 +298,15 @@ export default function OpeningLoader({ onRevealStart, onComplete }) {
 
       <div className="ml-half ml-half-bottom">
         <div className="ml-scene">
-          <div className="ml-word">{renderStrips()}</div>
+          <div className="ml-word">
+            {renderStrips()}
+            <div className="ml-water ml-water-back" aria-hidden="true">
+              {BRAND}
+            </div>
+            <div className="ml-water ml-water-front" aria-hidden="true">
+              {BRAND}
+            </div>
+          </div>
           <div
             className="ml-count"
             ref={(el) => {
