@@ -5,171 +5,188 @@ import { RevealChars, RevealLine, RevealWords } from "./RevealText";
 
 gsap.registerPlugin(ScrollTrigger);
 
-const MANIFESTO_WORDS = [
-  { text: "FUEL", accent: false },
-  { text: "THE", accent: false },
-  { text: "NIGHT.", accent: true },
-  { text: "BREAK", accent: false },
-  { text: "EVERY", accent: false },
-  { text: "LIMIT.", accent: true },
-  { text: "ZERO", accent: false },
-  { text: "HESITATION.", accent: false },
-  { text: "PURE", accent: true },
-  { text: "BLACK", accent: true },
-  { text: "OPS", accent: true },
-  { text: "ENERGY", accent: false },
-  { text: "UNLEASHED.", accent: true },
+const MANIFESTO_LINES = [
+  { text: "FUEL THE NIGHT.", accent: false, font: "display" },
+  { text: "BREAK EVERY LIMIT.", accent: true, font: "grit" },
+  { text: "ZERO HESITATION.", accent: false, font: "display" },
+  { text: "BLACK OPS 7.", accent: true, font: "display" },
 ];
 
-const STATS = [
-  { value: 160, suffix: "MG", label: "CAFFEINE CHARGE" },
-  { value: 2, suffix: "X XP", label: "BLACK OPS 7 BONUS" },
-  { value: 500, suffix: "ML", label: "TACTICAL CAN SIZE" },
+const SPECS = [
+  { value: 160, unit: "MG", label: "CAFFEINE" },
+  { value: 2, unit: "× XP", label: "BO7 DROP" },
+  { value: 500, unit: "ML", label: "FULL CAN" },
 ];
 
-const DROP_ROWS = [
+const FLAVORS = [
   {
     id: "original",
+    code: "OG-01",
+    index: "01",
     name: "ORIGINAL GREEN",
-    tag: "SIGNATURE CITRUS • HIGH VOLTAGE",
-    color: "#a6ff1a",
+    specs: "160 MG CAFFEINE  /  500 ML  /  DOUBLE XP PULL-TAB",
+    marquee: "ORIGINAL GREEN • CLASSIC HIGH VOLTAGE • ",
+    accent: "#a6ff1a",
   },
   {
     id: "mango",
+    code: "ML-02",
+    index: "02",
     name: "MANGO LOCO",
-    tag: "EXOTIC JUICE BLEND • FULL THROTTLE",
-    color: "#ff9b1a",
+    specs: "EXOTIC JUICE BLEND  /  500 ML  /  DOUBLE XP PULL-TAB",
+    marquee: "MANGO LOCO • FULL THROTTLE NECTAR • ",
+    accent: "#ff8c1a",
   },
   {
     id: "ultra",
+    code: "ZU-03",
+    index: "03",
     name: "ZERO ULTRA",
-    tag: "ZERO SUGAR • CRISP GLACIER HIT",
-    color: "#8ee2ff",
+    specs: "ZERO SUGAR  /  500 ML  /  DOUBLE XP PULL-TAB",
+    marquee: "ZERO ULTRA • CRISP ARCTIC HIT • ",
+    accent: "#6ee0ff",
   },
 ];
 
 /**
- * PAGE 3: Scroll-scrubbed kinetic manifesto, opposing marquee ribbons,
- * and animated stat counters.
+ * PAGE 3 — Brutalist Editorial Manifesto ("FUEL THE NIGHT")
+ * Dual-layer scroll-scrubbed clip-path fill sweep on monumental type,
+ * colossal ghost watermark, full-bleed diagonal acid-lime spec slash,
+ * and raw hairline telemetry readout. Zero cards, zero blur blobs.
  */
 export function ManifestoPage({ sectionRef }) {
-  const stageRef = useRef(null);
-  const statRefs = useRef([]);
+  const numRefs = useRef([]);
+  const pctRef = useRef(null);
 
   useEffect(() => {
     const rootEl = sectionRef?.current;
     if (!rootEl) return undefined;
 
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (calm) return undefined;
+    if (calm) {
+      rootEl.querySelectorAll(".mf-fill").forEach((el) => {
+        el.style.clipPath = "inset(0 0% 0 0)";
+      });
+      if (pctRef.current) pctRef.current.textContent = "100%";
+      return undefined;
+    }
 
     const ctx = gsap.context(() => {
-      // Progress bar synced across entire manifesto page
+      // Master scrubbed timeline across the 280vh sticky manifesto stage
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: rootEl,
+          start: "top top",
+          end: "bottom bottom",
+          scrub: 0.55,
+          onUpdate: (self) => {
+            if (pctRef.current) {
+              const p = Math.round(self.progress * 100);
+              pctRef.current.textContent = `${String(p).padStart(2, "0")}%`;
+            }
+          },
+        },
+      });
+
+      // Colossal ghost watermark drifts slowly behind the poster
       gsap.fromTo(
-        ".mp-progress-fill",
-        { scaleX: 0 },
+        ".mf-watermark",
+        { yPercent: 18, xPercent: -4 },
         {
-          scaleX: 1,
+          yPercent: -20,
+          xPercent: 4,
           ease: "none",
           scrollTrigger: {
             trigger: rootEl,
-            start: "top top",
-            end: "bottom bottom",
-            scrub: 0.4,
+            start: "top bottom",
+            end: "bottom top",
+            scrub: 0.5,
           },
         },
       );
 
-      // Scroll-scrubbed word-by-word illumination reveal
-      gsap.fromTo(
-        ".mp-word",
-        { opacity: 0.14, y: 14 },
+      // ACT 1: Razor-sharp left-to-right fill sweep over hollow outline type
+      tl.fromTo(
+        ".mf-fill",
+        { clipPath: "inset(0 100% 0 0)" },
         {
+          clipPath: "inset(0 0% 0 0)",
+          stagger: 0.22,
+          duration: 0.36,
+          ease: "power2.inOut",
+        },
+        0.04,
+      );
+
+      // Subtle lateral tension drift as the lines lock in
+      tl.fromTo(
+        ".mf-line-odd",
+        { xPercent: -2.5 },
+        { xPercent: 0.5, duration: 1.0, ease: "none" },
+        0,
+      );
+      tl.fromTo(
+        ".mf-line-even",
+        { xPercent: 3 },
+        { xPercent: -0.5, duration: 1.0, ease: "none" },
+        0,
+      );
+
+      // ACT 2: Full-bleed diagonal acid-lime spec slash cuts in cleanly
+      tl.fromTo(
+        ".mf-slash-band",
+        { yPercent: 120, opacity: 0.9 },
+        {
+          yPercent: 0,
           opacity: 1,
-          y: 0,
+          duration: 0.42,
+          ease: "power3.out",
+        },
+        0.58,
+      );
+
+      tl.fromTo(
+        ".mf-spec-col",
+        { yPercent: 40, opacity: 0 },
+        {
+          yPercent: 0,
+          opacity: 1,
           stagger: 0.08,
-          ease: "power2.out",
-          scrollTrigger: {
-            trigger: rootEl,
-            start: "top 15%",
-            end: "62% bottom",
-            scrub: 0.65,
-          },
+          duration: 0.28,
+          ease: "power3.out",
         },
+        0.72,
       );
 
-      // Opposing kinetic marquee bands driven directly by scroll
-      gsap.fromTo(
-        ".mp-ribbon-top",
-        { xPercent: 8 },
-        {
-          xPercent: -26,
-          ease: "none",
-          scrollTrigger: {
-            trigger: rootEl,
-            start: "top bottom",
-            end: "bottom top",
-            scrub: 0.5,
-          },
-        },
-      );
-      gsap.fromTo(
-        ".mp-ribbon-bot",
-        { xPercent: -24 },
-        {
-          xPercent: 6,
-          ease: "none",
-          scrollTrigger: {
-            trigger: rootEl,
-            start: "top bottom",
-            end: "bottom top",
-            scrub: 0.5,
-          },
-        },
-      );
-
-      // Eyebrow & label masked reveals on entry
-      gsap.from(".mp-eyebrow-reveal", {
-        yPercent: 120,
-        opacity: 0,
-        duration: 0.65,
-        stagger: 0.04,
-        ease: "power4.out",
-        scrollTrigger: {
-          trigger: rootEl,
-          start: "top 75%",
-          toggleActions: "play none none reverse",
-        },
-      });
-
-      // Stat cards slide up + numeric count-up animation
-      gsap.from(".mp-stat-card", {
-        y: 36,
-        opacity: 0,
-        duration: 0.7,
-        stagger: 0.12,
-        ease: "power3.out",
-        scrollTrigger: {
-          trigger: rootEl,
-          start: "32% center",
-          toggleActions: "play none none reverse",
-          onEnter: () => {
-            STATS.forEach((stat, idx) => {
-              const el = statRefs.current[idx];
-              if (!el) return;
-              const counter = { val: 0 };
-              gsap.to(counter, {
-                val: stat.value,
-                duration: 1.15,
-                ease: "power2.out",
-                onUpdate: () => {
-                  el.textContent = `${Math.round(counter.val)}`;
-                },
-              });
+      // Live numeric count-up triggered when the lime slash arrives
+      ScrollTrigger.create({
+        trigger: rootEl,
+        start: "48% center",
+        once: false,
+        onEnter: () => {
+          SPECS.forEach((spec, idx) => {
+            const el = numRefs.current[idx];
+            if (!el) return;
+            const c = { val: 0 };
+            gsap.to(c, {
+              val: spec.value,
+              duration: 0.95,
+              ease: "power2.out",
+              onUpdate: () => {
+                el.textContent = `${Math.round(c.val)}`;
+              },
             });
-          },
+          });
         },
       });
+
+      // Micro top rule fill
+      tl.fromTo(
+        ".mf-rule-fill",
+        { scaleX: 0 },
+        { scaleX: 1, duration: 1.0, ease: "none" },
+        0,
+      );
     }, rootEl);
 
     return () => ctx.revert();
@@ -179,81 +196,87 @@ export function ManifestoPage({ sectionRef }) {
     <section
       id="manifesto-section"
       ref={sectionRef}
-      className="tp-manifesto relative w-full bg-[#040603] z-10"
+      className="mf-section relative w-full z-10"
     >
-      <div ref={stageRef} className="tp-sticky-stage tp-manifesto-stage">
-        <div className="tp-grid-bg" aria-hidden="true" />
-        <div className="tp-glow tp-glow-left" aria-hidden="true" />
-        <div className="tp-glow tp-glow-right" aria-hidden="true" />
+      <div className="mf-stage">
+        <div className="tp-grain" aria-hidden="true" />
 
-        {/* Subtle Tactical Scroll-Scrubbed Ribbons */}
-        <div className="mp-ribbon-wrap mp-ribbon-wrap-top" aria-hidden="true">
-          <div className="mp-ribbon mp-ribbon-top">
-            <span>NO SLEEP &bull; NO LIMITS &bull; PURE ENERGY &bull; </span>
-            <span>NO SLEEP &bull; NO LIMITS &bull; PURE ENERGY &bull; </span>
-            <span>NO SLEEP &bull; NO LIMITS &bull; PURE ENERGY &bull; </span>
+        {/* Colossal background cropped watermark */}
+        <div className="mf-watermark font-display" aria-hidden="true">
+          UNLEASH
+        </div>
+
+        {/* Razor hairline top metadata */}
+        <div className="mf-topbar font-nav">
+          <span>MONSTER ENERGY &times; BO7</span>
+          <span className="mf-topbar-mid">MANIFESTO</span>
+          <span ref={pctRef} className="mf-pct">
+            00%
+          </span>
+          <div className="mf-rule-track" aria-hidden="true">
+            <div className="mf-rule-fill" />
           </div>
         </div>
 
-        <div className="mp-ribbon-wrap mp-ribbon-wrap-bot" aria-hidden="true">
-          <div className="mp-ribbon mp-ribbon-bot">
-            <span>MONSTER X BLACK OPS 7 &bull; UNLEASH THE BEAST &bull; </span>
-            <span>MONSTER X BLACK OPS 7 &bull; UNLEASH THE BEAST &bull; </span>
-            <span>MONSTER X BLACK OPS 7 &bull; UNLEASH THE BEAST &bull; </span>
-          </div>
-        </div>
-
-        {/* Center Editorial Content */}
-        <div className="tp-inner">
-          <div className="mp-header">
-            <span className="mp-badge font-nav">
-              <RevealLine innerClassName="mp-eyebrow-reveal">
-                01 // TACTICAL MANIFESTO
-              </RevealLine>
-            </span>
-            <span className="mp-sub font-grit">
-              <RevealWords
-                text="CALL OF DUTY X MONSTER"
-                innerClassName="mp-eyebrow-reveal"
-              />
-            </span>
-          </div>
-
-          <h2 className="mp-manifesto-text" aria-label="Fuel the night. Break every limit. Zero hesitation. Pure Black Ops energy unleashed.">
-            {MANIFESTO_WORDS.map((item, i) => (
-              <span
-                key={`${item.text}-${i}`}
-                className={`mp-word ${
-                  item.accent ? "mp-word-accent font-grit" : "font-display"
+        {/* ACT 1 — Monumental Dual-Layer Sweep Typography */}
+        <div
+          className="mf-poster"
+          aria-label="Fuel the night. Break every limit. Zero hesitation. Black Ops 7."
+        >
+          {MANIFESTO_LINES.map((line, i) => {
+            const fontClass =
+              line.font === "grit" ? "font-grit mf-grit" : "font-display";
+            const sideClass = i % 2 === 0 ? "mf-line-odd" : "mf-line-even";
+            return (
+              <div
+                key={line.text}
+                className={`mf-line ${sideClass} ${fontClass} ${
+                  line.accent ? "mf-line-accent" : ""
                 }`}
               >
-                {item.text}{" "}
-              </span>
-            ))}
-          </h2>
-
-          {/* Animated Stat Counters */}
-          <div className="mp-stats">
-            {STATS.map((stat, i) => (
-              <div key={stat.label} className="mp-stat-card">
-                <div className="mp-stat-num font-display">
-                  <span
-                    ref={(el) => {
-                      statRefs.current[i] = el;
-                    }}
-                  >
-                    {stat.value}
-                  </span>
-                  <span className="mp-stat-suffix">{stat.suffix}</span>
-                </div>
-                <span className="mp-stat-label font-nav">{stat.label}</span>
+                <span className="mf-outline" aria-hidden="true">
+                  {line.text}
+                </span>
+                <span className="mf-fill">{line.text}</span>
               </div>
-            ))}
-          </div>
+            );
+          })}
+        </div>
 
-          {/* Scroll progress indicator */}
-          <div className="mp-progress-track" aria-hidden="true">
-            <div className="mp-progress-fill" />
+        {/* ACT 2 — Full-Bleed Diagonal Acid-Lime Spec Slash */}
+        <div className="mf-slash-band">
+          <div className="mf-slash-inner">
+            <div className="mf-slash-specs">
+              {SPECS.map((spec, idx) => (
+                <div key={spec.label} className="mf-spec-col">
+                  <div className="mf-spec-value font-display">
+                    <span
+                      ref={(el) => {
+                        numRefs.current[idx] = el;
+                      }}
+                    >
+                      {spec.value}
+                    </span>
+                    <span className="mf-spec-unit">{spec.unit}</span>
+                  </div>
+                  <span className="mf-spec-label font-nav">{spec.label}</span>
+                </div>
+              ))}
+            </div>
+            <div className="mf-slash-ticker font-nav" aria-hidden="true">
+              <div className="mf-slash-ticker-track">
+                <span>
+                  SERVED ICE COLD &mdash; ZERO APOLOGIES &mdash; BLACK OPS 7
+                  LIMITED EDITION &mdash; DOUBLE XP UNDER EVERY TAB
+                  &mdash;&nbsp;
+                </span>
+                <span>
+                  SERVED ICE COLD &mdash; ZERO APOLOGIES &mdash; BLACK OPS 7
+                  LIMITED EDITION &mdash; DOUBLE XP UNDER EVERY TAB
+                  &mdash;&nbsp;
+                </span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -262,8 +285,10 @@ export function ManifestoPage({ sectionRef }) {
 }
 
 /**
- * PAGE 4: Kinetic 3-lane headline wall, interactive typographic flavor strips,
- * and final reveal CTA footer.
+ * PAGE 4 — Brutalist Interactive Drop Poster ("CRACK IT OPEN")
+ * Jagged torn-edge entry, monumental edge-to-edge scrolling type,
+ * color-flood interactive flavor takeover with colossal ghost code,
+ * claw-slashed unboxed closing CTA, and cropped mega-wordmark footer.
  */
 export function DropFinalePage({
   sectionRef,
@@ -271,103 +296,172 @@ export function DropFinalePage({
   onBackToTop,
   onToast,
 }) {
-  const [activeFlavor, setActiveFlavor] = useState("original");
+  const [activeId, setActiveId] = useState("original");
+  const wordmarkRef = useRef(null);
+  const activeFlavor = FLAVORS.find((f) => f.id === activeId) || FLAVORS[0];
+
+  const updateSpot = (clientX, clientY) => {
+    const el = wordmarkRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    el.style.setProperty("--mx", `${clientX - rect.left}px`);
+    el.style.setProperty("--my", `${clientY - rect.top}px`);
+    el.classList.add("is-hovering");
+  };
+
+  const clearSpot = () => {
+    if (wordmarkRef.current) {
+      wordmarkRef.current.classList.remove("is-hovering");
+    }
+  };
 
   useEffect(() => {
     const rootEl = sectionRef?.current;
     if (!rootEl) return undefined;
 
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (calm) return undefined;
+    if (calm) {
+      const fillEl = rootEl.querySelector(".df-stroke-fill");
+      if (fillEl) fillEl.style.clipPath = "inset(0 0% 0 0)";
+      return undefined;
+    }
 
     const ctx = gsap.context(() => {
-      // Staggered 3-lane opposing horizontal scroll glide
+      // Opposing monumental headline scroll tension
       gsap.fromTo(
-        ".df-lane-1",
-        { xPercent: -10 },
+        ".df-row-1",
+        { xPercent: -6 },
         {
-          xPercent: 4,
+          xPercent: 2,
           ease: "none",
           scrollTrigger: {
-            trigger: rootEl,
+            trigger: ".df-wall",
             start: "top bottom",
-            end: "55% center",
+            end: "bottom top",
             scrub: 0.6,
           },
         },
       );
       gsap.fromTo(
-        ".df-lane-2",
-        { xPercent: 10 },
+        ".df-row-2",
+        { xPercent: 7 },
         {
-          xPercent: -4,
+          xPercent: -2.5,
           ease: "none",
           scrollTrigger: {
-            trigger: rootEl,
+            trigger: ".df-wall",
             start: "top bottom",
-            end: "55% center",
+            end: "bottom top",
             scrub: 0.6,
           },
         },
       );
       gsap.fromTo(
-        ".df-lane-3",
-        { xPercent: -8 },
+        ".df-row-3",
+        { xPercent: -5 },
         {
-          xPercent: 3,
+          xPercent: 2,
           ease: "none",
           scrollTrigger: {
-            trigger: rootEl,
+            trigger: ".df-wall",
             start: "top bottom",
-            end: "55% center",
+            end: "bottom top",
             scrub: 0.6,
           },
         },
       );
 
-      // Masked character/line reveals for each lane
-      gsap.from(".df-head-reveal", {
-        yPercent: 120,
-        skewY: 5,
+      // Scroll-scrubbed fill sweep on "OWN THE LOBBY."
+      gsap.fromTo(
+        ".df-stroke-fill",
+        { clipPath: "inset(0 100% 0 0)" },
+        {
+          clipPath: "inset(0 0% 0 0)",
+          ease: "none",
+          scrollTrigger: {
+            trigger: ".df-wall",
+            start: "top 68%",
+            end: "bottom 52%",
+            scrub: 0.55,
+          },
+        },
+      );
+
+      // Sharp masked entry on the top two headline lanes
+      gsap.from(".df-wall-reveal", {
+        yPercent: 118,
+        skewY: 4,
         opacity: 0,
-        duration: 0.8,
-        stagger: 0.045,
+        duration: 0.78,
+        stagger: 0.04,
         ease: "power4.out",
         scrollTrigger: {
-          trigger: ".df-headlines",
-          start: "top 80%",
-          toggleActions: "play none none reverse",
-        },
-      });
-
-      // Interactive flavor strips slide-up reveal
-      gsap.from(".df-flavor-reveal", {
-        yPercent: 120,
-        opacity: 0,
-        duration: 0.65,
-        stagger: 0.08,
-        ease: "power3.out",
-        scrollTrigger: {
-          trigger: ".df-flavor-list",
+          trigger: ".df-wall",
           start: "top 82%",
           toggleActions: "play none none reverse",
         },
       });
 
-      // Final CTA reveal
-      gsap.from(".df-cta-reveal", {
-        yPercent: 125,
-        skewY: 4,
+      // Flavor index hairline & name entrance
+      gsap.from(".df-item-reveal", {
+        yPercent: 115,
         opacity: 0,
-        duration: 0.72,
-        stagger: 0.035,
-        ease: "power4.out",
+        duration: 0.65,
+        stagger: 0.09,
+        ease: "power3.out",
         scrollTrigger: {
-          trigger: ".df-finale-cta",
-          start: "top 88%",
+          trigger: ".df-index",
+          start: "top 84%",
           toggleActions: "play none none reverse",
         },
       });
+
+      // Monster claw scratch slash drawing in behind closing CTA
+      gsap.fromTo(
+        ".df-claw-stroke",
+        { strokeDashoffset: 360 },
+        {
+          strokeDashoffset: 0,
+          stagger: 0.12,
+          duration: 0.85,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: ".df-outro",
+            start: "top 78%",
+            toggleActions: "play none none reverse",
+          },
+        },
+      );
+
+      gsap.from(".df-outro-reveal", {
+        yPercent: 120,
+        skewY: 4,
+        opacity: 0,
+        duration: 0.74,
+        stagger: 0.035,
+        ease: "power4.out",
+        scrollTrigger: {
+          trigger: ".df-outro",
+          start: "top 82%",
+          toggleActions: "play none none reverse",
+        },
+      });
+
+      // Colossal bottom footer wordmark rising subtly
+      gsap.fromTo(
+        ".df-mega-wordmark",
+        { yPercent: 28 },
+        {
+          yPercent: 0,
+          ease: "none",
+          scrollTrigger: {
+            trigger: ".df-footer-wrap",
+            start: "top bottom",
+            end: "bottom bottom",
+            scrub: 0.6,
+          },
+        },
+      );
     }, rootEl);
 
     return () => ctx.revert();
@@ -377,136 +471,213 @@ export function DropFinalePage({
     <section
       id="drop-section"
       ref={sectionRef}
-      className="tp-drop relative w-full bg-[#040603] z-10 overflow-x-clip"
+      style={{ "--drop-accent": activeFlavor.accent }}
+      className="df-section relative w-full z-10 overflow-x-clip"
     >
-      {/* Top Lime Kinetic Accent Divider */}
-      <div className="df-divider" aria-hidden="true" />
+      <div className="tp-grain" aria-hidden="true" />
 
-      <div className="df-container">
-        <div className="mp-header">
-          <span className="mp-badge font-nav">
-            <RevealLine innerClassName="df-head-reveal">
-              02 // DROP ZONE
-            </RevealLine>
-          </span>
-          <span className="mp-sub font-grit">
-            <RevealWords
-              text="LOCK & LOAD YOUR FLAVOUR"
-              innerClassName="df-head-reveal"
-            />
-          </span>
+      {/* Torn Acid-Lime Entry Edge (matches Page 2 rip DNA) */}
+      <div className="df-torn-cap" aria-hidden="true" />
+
+      {/* PART 1 — Monumental Edge-to-Edge Kinetic Poster Wall */}
+      <div className="df-wall">
+        <div className="df-eyebrow font-nav">
+          <span>DROP ZONE</span>
+          <span>500 ML &bull; LIMITED EDITION</span>
         </div>
 
-        {/* 3-Lane Kinetic Headline Stack */}
-        <div className="df-headlines">
-          <div className="df-lane df-lane-1 font-display">
+        <h2
+          className="df-wall-stack"
+          aria-label="Crack it open. Claim the code. Own the lobby."
+        >
+          <span className="df-wall-row df-row-1 font-display">
             <RevealChars
               text="CRACK IT OPEN."
-              innerClassName="df-head-reveal"
+              innerClassName="df-wall-reveal"
               maskClassName="reveal-mask-display"
             />
-          </div>
-          <div className="df-lane df-lane-2 font-grit df-lane-lime">
+          </span>
+          <span className="df-wall-row df-row-2 font-grit df-accent-lime">
             <RevealWords
-              text="CLAIM YOUR CODE."
-              innerClassName="df-head-reveal"
+              text="CLAIM THE CODE."
+              innerClassName="df-wall-reveal"
               maskClassName="reveal-mask-display"
             />
-          </div>
-          <div className="df-lane df-lane-3 font-display df-lane-outline">
-            <RevealWords
-              text="DOMINATE EVERY MATCH."
-              innerClassName="df-head-reveal"
-              maskClassName="reveal-mask-display"
-            />
-          </div>
+          </span>
+          <span className="df-wall-row df-row-3 font-display df-stroke-wrap">
+            <span className="df-stroke-base" aria-hidden="true">
+              OWN THE LOBBY.
+            </span>
+            <span className="df-stroke-fill">OWN THE LOBBY.</span>
+          </span>
+        </h2>
+      </div>
+
+      {/* PART 2 — Full-Bleed Color-Flood Interactive Flavor Index */}
+      <div className="df-index-band">
+        <div className="df-flavor-wash" aria-hidden="true" />
+        <div className="df-ghost-code font-display" aria-hidden="true">
+          {activeFlavor.code}
         </div>
 
-        {/* Interactive Typographic Flavor Strips */}
-        <div className="df-flavor-list" role="list">
-          {DROP_ROWS.map((row, idx) => {
-            const isActive = activeFlavor === row.id;
+        <div className="df-index" role="list">
+          {FLAVORS.map((flavor) => {
+            const isActive = flavor.id === activeId;
             return (
               <button
-                key={row.id}
+                key={flavor.id}
                 type="button"
                 role="listitem"
-                onMouseEnter={() => setActiveFlavor(row.id)}
-                onFocus={() => setActiveFlavor(row.id)}
+                onMouseEnter={() => setActiveId(flavor.id)}
+                onFocus={() => setActiveId(flavor.id)}
                 onClick={() => {
-                  setActiveFlavor(row.id);
-                  if (onToast) onToast(`SELECTED — ${row.name}`);
+                  setActiveId(flavor.id);
+                  if (onToast) onToast(`LOCKED IN — ${flavor.name}`);
                 }}
-                style={{ "--row-accent": row.color }}
-                className={`df-flavor-row ${isActive ? "is-active" : ""}`}
+                style={{ "--item-accent": flavor.accent }}
+                className={`df-item ${isActive ? "is-active" : ""}`}
               >
-                <div className="df-flavor-left">
-                  <span className="df-flavor-idx font-nav">0{idx + 1}</span>
-                  <span className="df-flavor-name font-display">
-                    <RevealLine innerClassName="df-flavor-reveal">
-                      {row.name}
+                <div className="df-item-main">
+                  <span className="df-item-idx font-nav">{flavor.index}</span>
+                  <span className="df-item-name font-display">
+                    <RevealLine innerClassName="df-item-reveal">
+                      {flavor.name}
                     </RevealLine>
                   </span>
                 </div>
-                <div className="df-flavor-right">
-                  <span className="df-flavor-tag font-nav">{row.tag}</span>
-                  <span className="df-flavor-arrow" aria-hidden="true">
-                    &rarr;
+
+                <div className="df-item-meta">
+                  <span className="df-item-specs font-nav">{flavor.specs}</span>
+                  <span className="df-item-go font-nav" aria-hidden="true">
+                    &#8599;
                   </span>
                 </div>
+
+                {isActive && (
+                  <div className="df-item-ticker font-nav" aria-hidden="true">
+                    <div className="df-item-ticker-track">
+                      <span>{flavor.marquee}</span>
+                      <span>{flavor.marquee}</span>
+                      <span>{flavor.marquee}</span>
+                      <span>{flavor.marquee}</span>
+                    </div>
+                  </div>
+                )}
               </button>
             );
           })}
         </div>
+      </div>
 
-        {/* Final Kinetic Call To Action */}
-        <div className="df-finale-cta">
-          <h2 className="df-cta-title">
+      {/* PART 3 — Unboxed Monumental Closing CTA with Live Claw Slash */}
+      <div className="df-outro">
+        <svg
+          className="df-claw-bg"
+          viewBox="0 0 240 280"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            className="df-claw-stroke"
+            d="M42 18 C62 82, 54 176, 36 264"
+            stroke="#a6ff1a"
+            strokeWidth="12"
+            strokeLinecap="round"
+            strokeDasharray="360"
+            strokeDashoffset="360"
+          />
+          <path
+            className="df-claw-stroke"
+            d="M118 8 C136 90, 128 190, 108 272"
+            stroke="#a6ff1a"
+            strokeWidth="14"
+            strokeLinecap="round"
+            strokeDasharray="360"
+            strokeDashoffset="360"
+          />
+          <path
+            className="df-claw-stroke"
+            d="M196 24 C208 92, 198 182, 178 258"
+            stroke="#a6ff1a"
+            strokeWidth="11"
+            strokeLinecap="round"
+            strokeDasharray="360"
+            strokeDashoffset="360"
+          />
+        </svg>
+
+        <div className="df-outro-inner">
+          <h2 className="df-outro-title" aria-label="Ready to drop in?">
             <span className="font-display">
               <RevealWords
                 text="READY TO"
-                innerClassName="df-cta-reveal"
+                innerClassName="df-outro-reveal"
                 maskClassName="reveal-mask-display"
               />
-            </span>{" "}
-            <span className="font-grit glow-lime">
+            </span>
+            <span className="font-grit df-outro-accent">
               <RevealChars
                 text="DROP IN?"
-                innerClassName="df-cta-reveal"
+                innerClassName="df-outro-reveal"
                 maskClassName="reveal-mask-display"
               />
             </span>
           </h2>
-          <p className="df-cta-sub font-nav">
-            <RevealWords
-              text="Grab the limited-edition Black Ops 7 12-Pack and unlock Double XP under every pull-tab."
-              innerClassName="df-cta-reveal"
-            />
-          </p>
-          <div className="df-cta-actions">
+
+          <div className="df-outro-bar">
+            <p className="df-outro-copy font-nav">
+              <RevealWords
+                text="Limited Black Ops 7 12-Pack. Double XP & Operator Blueprint code inside every pull-tab."
+                innerClassName="df-outro-reveal"
+              />
+            </p>
             <button
               type="button"
               onClick={onShopOpen}
-              className="shop-btn df-shop-btn font-nav font-bold uppercase cursor-pointer"
+              className="df-primary-btn font-nav font-bold uppercase cursor-pointer"
             >
-              SHOP LIMITED DROP
-            </button>
-            <button
-              type="button"
-              onClick={onBackToTop}
-              className="social-btn df-top-btn font-nav font-bold uppercase cursor-pointer"
-            >
-              BACK TO TOP &uarr;
+              <span>GRAB THE 12-PACK</span>
+              <span aria-hidden="true">&#8599;</span>
             </button>
           </div>
         </div>
-
-        {/* Clean Minimal Footer */}
-        <footer className="df-footer font-nav">
-          <span>MONSTER ENERGY &times; CALL OF DUTY BLACK OPS 7</span>
-          <span>&copy; {new Date().getFullYear()} UNLEASH THE BEAST</span>
-        </footer>
       </div>
+
+      {/* PART 4 — Brutalist Hairline Metadata + Colossal Cropped Wordmark */}
+      <footer className="df-footer-wrap">
+        <div className="df-footer-meta font-nav">
+          <span>MONSTER ENERGY &times; CALL OF DUTY BLACK OPS 7</span>
+          <button
+            type="button"
+            onClick={onBackToTop}
+            className="df-back-top cursor-pointer"
+          >
+            BACK TO TOP &uarr;
+          </button>
+          <span>&copy; {new Date().getFullYear()} UNLEASH THE BEAST</span>
+        </div>
+
+        <div
+          ref={wordmarkRef}
+          className="df-mega-wordmark font-display"
+          aria-hidden="true"
+          onMouseMove={(e) => updateSpot(e.clientX, e.clientY)}
+          onMouseEnter={(e) => updateSpot(e.clientX, e.clientY)}
+          onMouseLeave={clearSpot}
+          onTouchStart={(e) => {
+            if (e.touches[0]) updateSpot(e.touches[0].clientX, e.touches[0].clientY);
+          }}
+          onTouchMove={(e) => {
+            if (e.touches[0]) updateSpot(e.touches[0].clientX, e.touches[0].clientY);
+          }}
+          onTouchEnd={clearSpot}
+        >
+          <span className="df-wm-ghost">MONSTER&times;BO7</span>
+          <span className="df-wm-reveal">
+            <span className="df-fire-text">MONSTER&times;BO7</span>
+          </span>
+        </div>
+      </footer>
     </section>
   );
 }
