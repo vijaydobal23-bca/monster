@@ -1202,41 +1202,13 @@ body,
 
 .df-fire-text {
   display: block;
-  color: transparent;
-  background-image: linear-gradient(
-    to top,
-    #f2ffd1 0%,
-    #c6ff1a 22%,
-    #6de600 50%,
-    #188a00 78%,
-    #a6ff1a 100%
-  );
-  background-size: 100% 200%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  filter: drop-shadow(0 0 18px rgba(152, 255, 20, 0.75))
-    drop-shadow(0 -6px 26px rgba(92, 230, 0, 0.45));
-  animation: df-fire-flow 2.6s linear infinite;
-}
-
-@keyframes df-fire-flow {
-  0% {
-    background-position: 0% 0%;
-  }
-  100% {
-    background-position: 0% 200%;
-  }
+  color: #a6ff1a;
+  text-shadow: 0 0 22px rgba(166, 255, 26, 0.55);
 }
 
 @media (max-width: 639px) {
   .df-mega-wordmark {
     --spot-r: 95px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .df-fire-text {
-    animation: none;
   }
 }
 
