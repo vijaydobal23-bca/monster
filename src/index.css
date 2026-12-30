@@ -1212,6 +1212,118 @@ body,
   }
 }
 
+/* ============================================================================
+   OPENING LANDING LOADER (Diagonal Sliced Wordmark + Shards + Slats Reveal)
+   ============================================================================ */
+body.ml-loading {
+  overflow: hidden;
+}
+
+#monster-loader {
+  --ml-night: #050805;
+  --ml-bone: #effbe3;
+  --ml-flame: #8ee000;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  font-family: "Anton", Impact, sans-serif;
+  pointer-events: auto;
+}
+
+.ml-half,
+.ml-scene,
+.ml-seam,
+.ml-slats {
+  position: absolute;
+  inset: 0;
+}
+
+.ml-slats {
+  display: flex;
+}
+
+.ml-slat {
+  flex: 1;
+  background: var(--ml-flame);
+  margin-right: -1px;
+  will-change: transform;
+}
+
+.ml-half-top {
+  clip-path: polygon(0 0, 100% 0, 100% 38%, 0 62%);
+  will-change: transform;
+}
+
+.ml-half-bottom {
+  clip-path: polygon(0 62%, 100% 38%, 100% 100%, 0 100%);
+  will-change: transform;
+}
+
+.ml-scene {
+  background: var(--ml-night);
+  color: var(--ml-bone);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4vh;
+  overflow: hidden;
+}
+
+.ml-word {
+  display: grid;
+  font-size: clamp(3rem, 17vw, 15rem);
+  line-height: 1.15;
+  text-transform: uppercase;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.ml-strip {
+  grid-area: 1 / 1;
+  will-change: transform;
+}
+
+.ml-count {
+  position: absolute;
+  right: 4vw;
+  bottom: 2vh;
+  font-size: clamp(3rem, 12vw, 9rem);
+  color: var(--ml-flame);
+  font-variant-numeric: tabular-nums;
+}
+
+.ml-seam {
+  background: var(--ml-flame);
+  clip-path: polygon(0 62%, 0 62%, 0 62.6%, 0 62.6%);
+  will-change: clip-path, opacity;
+}
+
+.ml-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 20vmax;
+  height: 20vmax;
+  margin: -10vmax 0 0 -10vmax;
+  border: 1.5vmax solid var(--ml-flame);
+  border-radius: 50%;
+  opacity: 0;
+  z-index: 4;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.ml-shard {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  opacity: 0;
+  z-index: 5;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
 /* Responsive tuning for Pages 3 & 4 */
 @media (max-width: 767px) {
   .mf-topbar-mid {

@@ -8,6 +8,7 @@ import { MonsterClawLogoSVG, SocialIconSVG } from "./components/Icons";
 import { ShopModal } from "./components/ShopModal";
 import { RevealChars, RevealLine, RevealWords } from "./components/RevealText";
 import { ManifestoPage, DropFinalePage } from "./components/TextExperiencePages";
+import OpeningLoader, { shouldShowLoader } from "./components/OpeningLoader";
 
 const CanShowcase = lazy(() => import("./components/CanShowcase"));
 
@@ -26,6 +27,7 @@ export default function App() {
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
   const lenisRef = useRef(null);
+  const heroRevealTlRef = useRef(null);
   const toastTimer = useRef(null);
 
   const [activeNav, setActiveNav] = useState("HOME");
@@ -34,6 +36,7 @@ export default function App() {
   const [shopOpen, setShopOpen] = useState(false);
   const [mountShowcase, setMountShowcase] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [loaderActive, setLoaderActive] = useState(() => shouldShowLoader());
 
   function showToast(msg) {
     setToast(msg);
@@ -141,12 +144,12 @@ export default function App() {
     };
   }, []);
 
-  // Pause background smooth scroll when Shop Modal is open
+  // Pause background smooth scroll when opening loader or Shop Modal is open
   useEffect(() => {
     if (!lenisRef.current) return;
-    if (shopOpen) lenisRef.current.stop();
+    if (shopOpen || loaderActive) lenisRef.current.stop();
     else lenisRef.current.start();
-  }, [shopOpen]);
+  }, [shopOpen, loaderActive]);
 
   // Smooth scroll-linked transition from Hero Volcano into full-bleed 3D Can Showcase
   // + GSAP masked text reveal animations for every hero text element
@@ -155,11 +158,13 @@ export default function App() {
     if (calm) return undefined;
 
     const ctx = gsap.context(() => {
-      // Staggered hero masked text reveals on page load
+      // Staggered hero masked text reveals — waits for opening loader slats to lift
       const revealTl = gsap.timeline({
         defaults: { ease: "power4.out" },
-        delay: 0.08,
+        paused: shouldShowLoader(),
+        delay: shouldShowLoader() ? 0 : 0.08,
       });
+      heroRevealTlRef.current = revealTl;
 
       revealTl
         .from(".hero-brand-reveal", {
@@ -372,6 +377,16 @@ export default function App() {
       ref={pageRef}
       className="relative w-full min-h-screen bg-[#040603] overflow-x-clip"
     >
+      {/* OPENING COMBINED LANDING LOADER */}
+      {loaderActive && (
+        <OpeningLoader
+          onRevealStart={() => {
+            if (heroRevealTlRef.current) heroRevealTlRef.current.play(0);
+          }}
+          onComplete={() => setLoaderActive(false)}
+        />
+      )}
+
       {/* FIXED TOP NAVIGATION BAR */}
       <header className="fixed top-0 left-0 right-0 z-30 w-full flex items-center justify-between gap-2 sm:gap-3 p-3 sm:p-6 md:px-8 md:py-6 safe-header pointer-events-none">
         {/* Top-Left: Monster Energy 3-Claw SVG + Wordmark */}
